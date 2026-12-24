@@ -12,33 +12,49 @@ function isPlaceholder(value: string): boolean {
   );
 }
 
-/**
- * True only when real Supabase environment variables are provided at build/runtime.
- * Prevents runtime crashes while running in demo mock mode.
- */
-export const isSupabaseConfigured =
-  Boolean(supabaseUrl) &&
-  Boolean(supabasePublishableKey) &&
-  !isPlaceholder(supabaseUrl) &&
-  !isPlaceholder(supabasePublishableKey);
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Reusable browser-side Supabase client.
  * Only ever use the public publishable key here — never place a service_role key
  * or database password in frontend code.
  *
- * Returns `null` when Supabase env vars are missing/placeholders so the app
+ * Returns `null` when Supabase env vars are missing/invalid/placeholders so the app
  * safely falls back to its existing mock services until integration is enabled.
  */
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabasePublishableKey, {
+export const supabase: SupabaseClient | null = (() => {
+  if (
+    isPlaceholder(supabaseUrl) ||
+    !isValidHttpUrl(supabaseUrl) ||
+    isPlaceholder(supabasePublishableKey)
+  ) {
+    return null;
+  }
+  try {
+    return createClient(supabaseUrl, supabasePublishableKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
-    })
-  : null;
+    });
+  } catch {
+    return null;
+  }
+})();
+
+/**
+ * True only when valid Supabase environment variables are provided and the
+ * client initialized cleanly. Prevents runtime crashes while running in demo mock mode.
+ */
+export const isSupabaseConfigured = supabase !== null;
 
 export function getSupabaseClient(): SupabaseClient {
   if (!supabase) {
