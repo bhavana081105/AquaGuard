@@ -1,7 +1,11 @@
 import {
+  buildSyntheticMapSnapshot,
   FORECAST_MONTH,
   FORECAST_MONTH_LABEL,
+  INITIAL_PREDICTION_HISTORY,
   INITIAL_SYNTHETIC_ALERTS,
+  INITIAL_UPLOADED_FILES,
+  INITIAL_USER_PROFILES,
   OBSERVATION_MONTH,
   SYNTHETIC_FORECAST_MAP,
   SYNTHETIC_MONTHLY_TRENDS,
@@ -11,6 +15,8 @@ import {
 import type {
   AlertItem,
   AlertStatus,
+  AuthUser,
+  BatchPredictionResult,
   DashboardStats,
   DistrictRiskSummary,
   ExplainabilityData,
@@ -19,17 +25,26 @@ import type {
   PredictionInput,
   PredictionOutput,
   RiskLevel,
+  UploadedFileRecord,
+  UserProfile,
+  UserRole,
   VillageRecord,
   WaterQualitySummary,
 } from '../types';
+import { validateCsvContent } from '../utils/csvValidation';
 
 /**
- * In-memory prototype state so user actions (alert status updates,
- * new synthetic prediction checks) persist across page navigation within the session.
+ * In-memory demo session state so user actions (new observations, CSV batches,
+ * alert reviews, user role changes) stay consistent across navigation without
+ * claiming real database persistence.
  */
 let alertsStore: AlertItem[] = INITIAL_SYNTHETIC_ALERTS.map((a) => ({ ...a }));
 let recordsStore: VillageRecord[] = SYNTHETIC_VILLAGE_RECORDS.map((r) => ({ ...r }));
+let predictionHistoryStore: PredictionOutput[] = INITIAL_PREDICTION_HISTORY.map((p) => ({ ...p }));
+let uploadedFilesStore: UploadedFileRecord[] = INITIAL_UPLOADED_FILES.map((f) => ({ ...f }));
+let usersStore: UserProfile[] = INITIAL_USER_PROFILES.map((u) => ({ ...u }));
 
+const REQUIRED_HISTORICAL_MONTHS = 2;
 const delay = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function computeDistrictDistribution(records: VillageRecord[]): DistrictRiskSummary[] {
@@ -100,15 +115,65 @@ function getNextMonthString(yyyyMm: string): string {
   const year = Number(yStr);
   const month = Number(mStr);
   if (!year || !month) return FORECAST_MONTH;
-  const date = new Date(year, month, 1); // JS months are 0-indexed, so passing month advances by 1
+  const date = new Date(year, month, 1);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function getHistoricalMonthCount(
+  villageId: string,
+  extraMonthCounts?: Record<string, number>
+): number {
+  const hasSeedHistory = Boolean(SYNTHETIC_FORECAST_MAP[villageId]?.historical.length);
+  if (hasSeedHistory) {
+    return SYNTHETIC_FORECAST_MAP[villageId].historical.length;
+  }
+  const uploadedMonths = extraMonthCounts?.[villageId] ?? 0;
+  const storedMonths = recordsStore.filter((r) => r.villageId === villageId).length;
+  return Math.max(uploadedMonths, storedMonths);
+}
+
 /**
- * Generates an explicitly marked MOCK sandbox response for UI demonstration only.
- * Does NOT perform real ML inference; the external FastAPI backend will replace this.
+ * Generates an explicitly marked MOCK sandbox prediction for UI demonstration.
+ * Does NOT run a real ML model; FastAPI will replace this in connected mode.
+ * Returns `insufficient_history` if a brand-new village lacks prior monthly observations.
  */
-function buildMockSandboxPrediction(input: PredictionInput): PredictionOutput {
+function buildMockSandboxPrediction(
+  input: PredictionInput,
+  actor?: AuthUser | null,
+  submissionSource: 'manual' | 'csv' = 'manual',
+  availableHistoricalMonths = REQUIRED_HISTORICAL_MONTHS
+): PredictionOutput {
+  const forecastMonth = getNextMonthString(input.observationMonth);
+
+  if (availableHistoricalMonths < REQUIRED_HISTORICAL_MONTHS) {
+    return {
+      id: `MOCK-PRED-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      villageId: input.villageId,
+      villageName: input.villageName,
+      district: input.district,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      observationMonth: input.observationMonth,
+      forecastMonth,
+      predictedRisk: null,
+      predictedCasesNextMonth: null,
+      predictionConfidencePct: null,
+      probabilities: null,
+      topFeatures: [],
+      predictionStatus: 'insufficient_history',
+      requiredHistoricalMonths: REQUIRED_HISTORICAL_MONTHS,
+      availableHistoricalMonths,
+      statusMessage: `Insufficient historical observations (${availableHistoricalMonths} month found; at least ${REQUIRED_HISTORICAL_MONTHS} monthly records are required to compute lag and rolling-window features). Upload prior monthly observations for ${input.villageId} and retry.`,
+      submittedByName: actor?.name,
+      submittedByEmail: actor?.email,
+      submittedByRole: actor?.role,
+      submissionSource,
+      dataScope: 'Synthetic sandbox',
+      isMockResult: true,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
   const rawContributions: FeatureContribution[] = [
     {
       feature: 'ecoli_mpn',
@@ -192,7 +257,6 @@ function buildMockSandboxPrediction(input: PredictionInput): PredictionOutput {
     (a, b) => Math.abs(b.contribution) - Math.abs(a.contribution)
   );
 
-  // Simple deterministic sandbox tier mapping strictly for mock UI display
   const compositeScore = contributions.reduce((sum, c) => sum + c.contribution, 0);
   let predictedRisk: RiskLevel = 'Low';
   let probs = { low: 0.81, medium: 0.15, high: 0.04 };
@@ -215,21 +279,133 @@ function buildMockSandboxPrediction(input: PredictionInput): PredictionOutput {
   const predictionConfidencePct = Math.round(Math.max(probs.low, probs.medium, probs.high) * 100);
 
   return {
-    id: `MOCK-PRED-${Date.now()}`,
+    id: `MOCK-PRED-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     villageId: input.villageId,
     villageName: input.villageName,
     district: input.district,
+    latitude: input.latitude,
+    longitude: input.longitude,
     observationMonth: input.observationMonth,
-    forecastMonth: getNextMonthString(input.observationMonth),
+    forecastMonth,
     predictedRisk,
     predictedCasesNextMonth,
     predictionConfidencePct,
     probabilities: probs,
     topFeatures: contributions.slice(0, 5),
+    predictionStatus: 'completed_mock',
+    statusMessage: 'Completed using mock sandbox rules (not real ML inference).',
+    requiredHistoricalMonths: REQUIRED_HISTORICAL_MONTHS,
+    availableHistoricalMonths,
+    submittedByName: actor?.name,
+    submittedByEmail: actor?.email,
+    submittedByRole: actor?.role,
+    submissionSource,
     dataScope: 'Synthetic sandbox',
     isMockResult: true,
     generatedAt: new Date().toISOString(),
   };
+}
+
+function maybeCreateAlertFromPrediction(
+  input: PredictionInput,
+  prediction: PredictionOutput
+): AlertItem | null {
+  if (
+    prediction.predictionStatus === 'insufficient_history' ||
+    !prediction.predictedRisk ||
+    prediction.predictedRisk === 'Low' ||
+    prediction.predictedCasesNextMonth === null
+  ) {
+    return null;
+  }
+
+  const newAlert: AlertItem = {
+    id: `ALT-MOCK-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+    predictionId: prediction.id,
+    villageId: input.villageId,
+    villageName: input.villageName,
+    district: input.district,
+    alertDate: new Date().toISOString().slice(0, 10),
+    predictedRisk: prediction.predictedRisk,
+    predictedCasesNextMonth: prediction.predictedCasesNextMonth,
+    triggerSummary: `Derived from mock prediction: E. coli ${input.ecoliMpn} MPN/100mL, turbidity ${input.turbidityNtu.toFixed(1)} NTU, chlorine ${input.residualChlorineMgL.toFixed(2)} mg/L. Not a verified outbreak.`,
+    recommendedActions:
+      prediction.predictedRisk === 'High'
+        ? [
+            'Prioritize confirmatory water-quality sampling at primary source.',
+            'Review chlorination dosing and supply interruption records.',
+            'Flag record for health officer verification before any action.',
+          ]
+        : [
+            'Monitor next monthly water-quality readings closely.',
+            'Schedule routine residual chlorine spot-check.',
+          ],
+    status: 'New',
+    source: 'Mock alert (prototype)',
+  };
+
+  alertsStore = [newAlert, ...alertsStore];
+  return newAlert;
+}
+
+function upsertVillageRecordFromPrediction(
+  input: PredictionInput,
+  prediction: PredictionOutput,
+  actor?: AuthUser | null,
+  submissionSource: 'manual' | 'csv' = 'manual'
+) {
+  if (
+    prediction.predictionStatus === 'insufficient_history' ||
+    !prediction.predictedRisk ||
+    prediction.predictedCasesNextMonth === null ||
+    prediction.predictionConfidencePct === null ||
+    !prediction.probabilities
+  ) {
+    return;
+  }
+
+  const record: VillageRecord = {
+    id: `rec-${input.observationMonth}-${input.villageId}`,
+    villageId: input.villageId,
+    villageName: input.villageName,
+    district: input.district,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    observationMonth: input.observationMonth,
+    population: input.population,
+    waterSourceType: input.waterSourceType,
+    rainfallMm: input.rainfallMm,
+    temperatureC: input.temperatureC,
+    humidityPct: input.humidityPct,
+    sanitationCoveragePct: input.sanitationCoveragePct,
+    waterSupplyInterruptionHours: input.waterSupplyInterruptionHours,
+    stagnantWaterSites: input.stagnantWaterSites,
+    waterPh: input.waterPh,
+    turbidityNtu: input.turbidityNtu,
+    tdsMgL: input.tdsMgL,
+    residualChlorineMgL: input.residualChlorineMgL,
+    ecoliMpn: input.ecoliMpn,
+    reportedCasesCurrentMonth: input.reportedCasesCurrentMonth,
+    predictedCasesNextMonth: prediction.predictedCasesNextMonth,
+    predictedRisk: prediction.predictedRisk,
+    predictionConfidencePct: prediction.predictionConfidencePct,
+    probabilities: prediction.probabilities,
+    topFeatures: prediction.topFeatures,
+    dataScope: 'Synthetic sandbox',
+    submittedByEmail: actor?.email,
+    submittedByName: actor?.name,
+    submittedByRole: actor?.role,
+    submissionSource,
+  };
+
+  const existingIdx = recordsStore.findIndex(
+    (r) => r.villageId === input.villageId && r.observationMonth === input.observationMonth
+  );
+  if (existingIdx >= 0) {
+    recordsStore = recordsStore.map((r, i) => (i === existingIdx ? record : r));
+  } else {
+    recordsStore = [record, ...recordsStore];
+  }
 }
 
 export const mockApiService = {
@@ -250,6 +426,12 @@ export const mockApiService = {
       districtDistribution: computeDistrictDistribution(recordsStore),
       waterQualitySummary: computeWaterQualitySummary(recordsStore),
       recentAlerts: alertsStore.slice(0, 5),
+      adminSummary: {
+        totalUsers: usersStore.length,
+        activeUsers: usersStore.filter((u) => u.isActive).length,
+        uploadedFilesCount: uploadedFilesStore.length,
+        predictionHistoryCount: predictionHistoryStore.length,
+      },
     };
   },
 
@@ -258,14 +440,127 @@ export const mockApiService = {
     return recordsStore.map((r) => ({ ...r }));
   },
 
-  async getMapData(): Promise<VillageRecord[]> {
+  async getMapData(observationMonth?: string): Promise<VillageRecord[]> {
     await delay(80);
-    return recordsStore.map((r) => ({ ...r }));
+    const month = observationMonth || OBSERVATION_MONTH;
+    if (month === OBSERVATION_MONTH) {
+      return recordsStore.map((r) => ({ ...r }));
+    }
+    return buildSyntheticMapSnapshot(month);
   },
 
-  async submitPrediction(input: PredictionInput): Promise<PredictionOutput> {
-    await delay(320);
-    return buildMockSandboxPrediction(input);
+  async submitManualObservation(
+    input: PredictionInput,
+    actor?: AuthUser | null
+  ): Promise<PredictionOutput> {
+    await delay(280);
+    const availableMonths = getHistoricalMonthCount(input.villageId);
+    const prediction = buildMockSandboxPrediction(input, actor, 'manual', availableMonths);
+    predictionHistoryStore = [prediction, ...predictionHistoryStore];
+    upsertVillageRecordFromPrediction(input, prediction, actor, 'manual');
+    maybeCreateAlertFromPrediction(input, prediction);
+    return prediction;
+  },
+
+  async submitPrediction(
+    input: PredictionInput,
+    actor?: AuthUser | null
+  ): Promise<PredictionOutput> {
+    return this.submitManualObservation(input, actor);
+  },
+
+  async validateCsv(csvText: string, filename: string, fileSizeBytes: number) {
+    await delay(120);
+    return validateCsvContent(csvText, filename, fileSizeBytes);
+  },
+
+  async submitBatchPredictions(
+    validRows: PredictionInput[],
+    fileMeta: { filename: string; sizeBytes: number; totalRows: number; invalidRows: number },
+    actor?: AuthUser | null
+  ): Promise<BatchPredictionResult> {
+    await delay(420);
+
+    // Count distinct months per village across uploaded rows
+    const villageMonthMap: Record<string, Set<string>> = {};
+    for (const row of validRows) {
+      if (!villageMonthMap[row.villageId]) villageMonthMap[row.villageId] = new Set();
+      villageMonthMap[row.villageId].add(row.observationMonth);
+    }
+    const extraMonthCounts: Record<string, number> = Object.fromEntries(
+      Object.entries(villageMonthMap).map(([id, set]) => [id, set.size])
+    );
+
+    const results: PredictionOutput[] = [];
+    const alertsGenerated: AlertItem[] = [];
+
+    for (const row of validRows) {
+      const availableMonths = getHistoricalMonthCount(row.villageId, extraMonthCounts);
+      const pred = buildMockSandboxPrediction(row, actor, 'csv', availableMonths);
+      results.push(pred);
+      predictionHistoryStore = [pred, ...predictionHistoryStore];
+      upsertVillageRecordFromPrediction(row, pred, actor, 'csv');
+      const maybeAlert = maybeCreateAlertFromPrediction(row, pred);
+      if (maybeAlert) alertsGenerated.push(maybeAlert);
+    }
+
+    const months = [...new Set(validRows.map((r) => r.observationMonth))].sort();
+    const observationMonthRange =
+      months.length === 0
+        ? 'N/A'
+        : months.length === 1
+          ? months[0]
+          : `${months[0]} to ${months[months.length - 1]}`;
+
+    const uploadedFile: UploadedFileRecord = {
+      id: `FILE-MOCK-${Date.now()}`,
+      filename: fileMeta.filename,
+      sizeBytes: fileMeta.sizeBytes,
+      uploadedByName: actor?.name ?? 'Demo User',
+      uploadedByEmail: actor?.email ?? 'demo@research.local',
+      uploadedByRole: actor?.role ?? 'Health Officer',
+      totalRows: fileMeta.totalRows,
+      validRows: validRows.length,
+      invalidRows: fileMeta.invalidRows,
+      observationMonthRange,
+      status: fileMeta.invalidRows > 0 && validRows.length === 0 ? 'Validation errors' : 'Processed (mock)',
+      uploadedAt: new Date().toISOString(),
+      isMock: true,
+    };
+
+    uploadedFilesStore = [uploadedFile, ...uploadedFilesStore];
+
+    return {
+      uploadedFile,
+      results,
+      alertsGenerated,
+      summary: {
+        total: results.length,
+        high: results.filter((r) => r.predictedRisk === 'High').length,
+        medium: results.filter((r) => r.predictedRisk === 'Medium').length,
+        low: results.filter((r) => r.predictedRisk === 'Low').length,
+        insufficientHistory: results.filter((r) => r.predictionStatus === 'insufficient_history')
+          .length,
+      },
+    };
+  },
+
+  async getPredictionHistory(filterEmail?: string): Promise<PredictionOutput[]> {
+    await delay(90);
+    if (!filterEmail) return predictionHistoryStore.map((p) => ({ ...p }));
+    return predictionHistoryStore
+      .filter((p) => p.submittedByEmail === filterEmail)
+      .map((p) => ({ ...p }));
+  },
+
+  async getUploadedFiles(): Promise<UploadedFileRecord[]> {
+    await delay(90);
+    return uploadedFilesStore.map((f) => ({ ...f }));
+  },
+
+  async deleteUploadedFile(fileId: string): Promise<void> {
+    await delay(80);
+    uploadedFilesStore = uploadedFilesStore.filter((f) => f.id !== fileId);
   },
 
   async getPredictionExplanation(villageId?: string): Promise<ExplainabilityData> {
@@ -309,14 +604,18 @@ export const mockApiService = {
     selected: ForecastSeries;
   }> {
     await delay(100);
-    const villages = recordsStore.map((r) => ({
-      villageId: r.villageId,
-      villageName: r.villageName,
-      district: r.district,
-      predictedRisk: r.predictedRisk,
-    }));
+    const villages = recordsStore
+      .filter((r) => SYNTHETIC_FORECAST_MAP[r.villageId])
+      .map((r) => ({
+        villageId: r.villageId,
+        villageName: r.villageName,
+        district: r.district,
+        predictedRisk: r.predictedRisk,
+      }));
     const selectedId =
-      villageId && SYNTHETIC_FORECAST_MAP[villageId] ? villageId : recordsStore[4].villageId;
+      villageId && SYNTHETIC_FORECAST_MAP[villageId]
+        ? villageId
+        : SYNTHETIC_VILLAGE_RECORDS[4].villageId;
     return {
       villages,
       selected: SYNTHETIC_FORECAST_MAP[selectedId],
@@ -337,6 +636,27 @@ export const mockApiService = {
     if (!updated) {
       throw new Error(`Alert ${alertId} not found`);
     }
+    return { ...updated };
+  },
+
+  async getUsers(): Promise<UserProfile[]> {
+    await delay(90);
+    return usersStore.map((u) => ({ ...u }));
+  },
+
+  async updateUserRole(userId: string, role: UserRole): Promise<UserProfile> {
+    await delay(80);
+    usersStore = usersStore.map((u) => (u.id === userId ? { ...u, role } : u));
+    const updated = usersStore.find((u) => u.id === userId);
+    if (!updated) throw new Error(`User ${userId} not found`);
+    return { ...updated };
+  },
+
+  async toggleUserActive(userId: string): Promise<UserProfile> {
+    await delay(80);
+    usersStore = usersStore.map((u) => (u.id === userId ? { ...u, isActive: !u.isActive } : u));
+    const updated = usersStore.find((u) => u.id === userId);
+    if (!updated) throw new Error(`User ${userId} not found`);
     return { ...updated };
   },
 };

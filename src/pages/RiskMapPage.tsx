@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, Search, TrendingUp, X } from 'lucide-react';
-import { TELANGANA_DISTRICTS } from '../data/syntheticData';
+import {
+  AVAILABLE_OBSERVATION_MONTHS,
+  OBSERVATION_MONTH,
+  TELANGANA_DISTRICTS,
+} from '../data/syntheticData';
 import { apiService } from '../services/api';
 import type { RiskLevel, VillageRecord } from '../types';
-import { RiskIndicator } from '../components/RiskBadge';
+import { formatMonthLabel, RiskIndicator } from '../components/RiskBadge';
 import { VillageMap } from '../components/VillageMap';
 
 const RISK_FILTERS: ('All' | RiskLevel)[] = ['All', 'High', 'Medium', 'Low'];
@@ -15,16 +19,24 @@ export function RiskMapPage() {
   const [search, setSearch] = useState('');
   const [districtFilter, setDistrictFilter] = useState('All');
   const [riskFilter, setRiskFilter] = useState<'All' | RiskLevel>('All');
+  const [monthFilter, setMonthFilter] = useState<string>(OBSERVATION_MONTH);
   const [selectedVillage, setSelectedVillage] = useState<VillageRecord | null>(null);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     apiService
-      .getMapData()
+      .getMapData(monthFilter)
       .then((data) => {
         if (!active) return;
         setVillages(data);
-        setSelectedVillage(data.find((v) => v.predictedRisk === 'High') ?? data[0] ?? null);
+        setSelectedVillage(
+          (prev) =>
+            (prev && data.find((v) => v.villageId === prev.villageId)) ||
+            data.find((v) => v.predictedRisk === 'High') ||
+            data[0] ||
+            null
+        );
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -32,7 +44,7 @@ export function RiskMapPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [monthFilter]);
 
   const filteredVillages = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -65,8 +77,8 @@ export function RiskMapPage() {
             Geospatial Risk Map
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Interactive Leaflet map displaying fictional Telangana villages. All village names,
-            locations, and coordinates are synthetic.
+            Interactive Leaflet map displaying fictional Telangana villages from synthetic
+            prediction records. Markers are not verified disease outbreaks.
           </p>
         </div>
         <span className="text-xs font-medium text-slate-500">
@@ -74,9 +86,9 @@ export function RiskMapPage() {
         </span>
       </div>
 
-      {/* Filters toolbar */}
+      {/* Filters toolbar: Search, District, Observation month, Risk */}
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-4">
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative min-w-[200px] flex-1">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
             aria-hidden="true"
@@ -99,6 +111,19 @@ export function RiskMapPage() {
             </button>
           )}
         </div>
+
+        <select
+          aria-label="Filter by observation month"
+          value={monthFilter}
+          onChange={(e) => setMonthFilter(e.target.value)}
+          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+        >
+          {AVAILABLE_OBSERVATION_MONTHS.map((m) => (
+            <option key={m} value={m}>
+              Month: {formatMonthLabel(m)}
+            </option>
+          ))}
+        </select>
 
         <select
           aria-label="Filter by district"
@@ -155,7 +180,9 @@ export function RiskMapPage() {
           {selectedVillage ? (
             <div className="flex h-full flex-col p-5">
               <div className="border-b border-slate-100 pb-4">
-                <div className="text-xs font-mono text-slate-500">{selectedVillage.villageId}</div>
+                <div className="text-xs font-mono text-slate-500">
+                  {selectedVillage.villageId} · {formatMonthLabel(selectedVillage.observationMonth)}
+                </div>
                 <h2 className="mt-1 font-display text-lg font-semibold text-slate-900">
                   {selectedVillage.villageName}
                 </h2>
@@ -202,10 +229,9 @@ export function RiskMapPage() {
                   <dd className="text-slate-800">{selectedVillage.waterSourceType}</dd>
                 </div>
                 <div className="flex items-center justify-between py-2.5">
-                  <dt className="text-slate-600">E. coli / Chlorine</dt>
+                  <dt className="text-slate-600">Rainfall / Turbidity</dt>
                   <dd className="font-mono text-xs tabular-nums text-slate-800">
-                    {selectedVillage.ecoliMpn} MPN · {selectedVillage.residualChlorineMgL.toFixed(2)}{' '}
-                    mg/L
+                    {selectedVillage.rainfallMm} mm · {selectedVillage.turbidityNtu.toFixed(1)} NTU
                   </dd>
                 </div>
               </dl>
@@ -236,6 +262,7 @@ export function RiskMapPage() {
                   setSearch('');
                   setDistrictFilter('All');
                   setRiskFilter('All');
+                  setMonthFilter(OBSERVATION_MONTH);
                 }}
                 className="mt-3 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
@@ -250,7 +277,7 @@ export function RiskMapPage() {
       <section className="rounded-lg border border-slate-200 bg-white">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <h2 className="font-display text-sm font-semibold text-slate-900">
-            Matching Fictional Villages ({filteredVillages.length})
+            Matching Fictional Villages ({filteredVillages.length}) — {formatMonthLabel(monthFilter)}
           </h2>
           <span className="text-xs text-slate-500">Click a row to center the map</span>
         </div>

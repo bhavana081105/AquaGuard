@@ -9,9 +9,11 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { TELANGANA_DISTRICTS } from '../data/syntheticData';
 import { apiService } from '../services/api';
-import type { RiskLevel, VillageRecord } from '../types';
+import type { PredictionOutput, RiskLevel, VillageRecord } from '../types';
+import { ROLE_PERMISSIONS } from '../utils/rbac';
 import { formatMonthLabel, RiskIndicator } from '../components/RiskBadge';
 
 type SortKey =
@@ -26,7 +28,14 @@ const RISK_ORDER: Record<RiskLevel, number> = { Low: 1, Medium: 2, High: 3 };
 const PAGE_SIZE = 8;
 
 export function VillageRecordsPage() {
+  const { user } = useAuth();
+  const role = user?.role ?? 'Field Worker';
+  const permissions = ROLE_PERMISSIONS[role];
+  const isFieldWorker = role === 'Field Worker';
+
+  const [tab, setTab] = useState<'records' | 'history'>(isFieldWorker ? 'history' : 'records');
   const [records, setRecords] = useState<VillageRecord[]>([]);
+  const [history, setHistory] = useState<PredictionOutput[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [districtFilter, setDistrictFilter] = useState('All');
@@ -38,10 +47,15 @@ export function VillageRecordsPage() {
 
   useEffect(() => {
     let active = true;
-    apiService
-      .getVillageRecords()
-      .then((list) => {
-        if (active) setRecords(list);
+    setLoading(true);
+    Promise.all([
+      isFieldWorker ? Promise.resolve([]) : apiService.getVillageRecords(),
+      apiService.getPredictionHistory(isFieldWorker ? user?.email : undefined),
+    ])
+      .then(([recList, histList]) => {
+        if (!active) return;
+        setRecords(recList);
+        setHistory(histList);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -49,7 +63,7 @@ export function VillageRecordsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isFieldWorker, user?.email]);
 
   const filteredAndSorted = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -80,6 +94,20 @@ export function VillageRecordsPage() {
     });
   }, [records, search, districtFilter, riskFilter, sortKey, sortAsc]);
 
+  const filteredHistory = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return history.filter((h) => {
+      if (districtFilter !== 'All' && h.district !== districtFilter) return false;
+      if (riskFilter !== 'All' && h.predictedRisk !== riskFilter) return false;
+      if (!q) return true;
+      return (
+        h.villageId.toLowerCase().includes(q) ||
+        h.villageName.toLowerCase().includes(q) ||
+        h.district.toLowerCase().includes(q)
+      );
+    });
+  }, [history, search, districtFilter, riskFilter]);
+
   const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paginatedRows = filteredAndSorted.slice(
@@ -102,16 +130,45 @@ export function VillageRecordsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-            Village Records &amp; History
+            {isFieldWorker ? 'My Submitted Records & Predictions' : 'Village Records & Prediction History'}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Searchable table of fictional Telangana village observations and mock next-month
-            assessments.
+            {isFieldWorker
+              ? `Showing observations and prediction results submitted by ${user?.email} in this demo session.`
+              : 'Searchable synthetic Telangana village records and mock prediction history.'}
           </p>
         </div>
-        <span className="text-xs text-slate-500">
-          {filteredAndSorted.length} synthetic record{filteredAndSorted.length === 1 ? '' : 's'}
-        </span>
+
+        {!isFieldWorker && (
+          <div className="inline-flex items-center gap-1 rounded-lg bg-slate-200/70 p-1" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'records'}
+              onClick={() => setTab('records')}
+              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                tab === 'records'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Village Records ({records.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'history'}
+              onClick={() => setTab('history')}
+              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                tab === 'history'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Prediction History ({history.length})
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Filters toolbar */}
@@ -179,10 +236,72 @@ export function VillageRecordsPage() {
         </select>
       </div>
 
-      {/* Table */}
+      {/* Content */}
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         {loading ? (
           <div className="h-80 animate-pulse bg-white" />
+        ) : tab === 'history' ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                  <th className="px-4 py-3">Prediction ID</th>
+                  <th className="px-4 py-3">Village</th>
+                  <th className="px-4 py-3">District</th>
+                  <th className="px-4 py-3">Obs → Forecast</th>
+                  <th className="px-4 py-3">Source</th>
+                  <th className="px-4 py-3">Predicted risk</th>
+                  <th className="px-4 py-3 text-right">Predicted cases</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredHistory.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-12 text-center text-sm text-slate-500">
+                      No prediction history records found.{' '}
+                      <Link to="/predict" className="font-semibold text-teal-700 hover:underline">
+                        Submit an observation
+                      </Link>{' '}
+                      to generate a mock result.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredHistory.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600">{item.id}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-slate-900">{item.villageName}</div>
+                        <div className="font-mono text-[11px] text-slate-500">{item.villageId}</div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">{item.district}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">
+                        {item.observationMonth} → {item.forecastMonth}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600 capitalize">
+                        {item.submissionSource ?? 'manual'}
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        {item.predictedRisk ? (
+                          <RiskIndicator risk={item.predictedRisk} showSuffix={false} />
+                        ) : (
+                          <span className="text-amber-800 font-medium">N/A</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-900">
+                        {item.predictedCasesNextMonth ?? '—'}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {item.predictionStatus === 'insufficient_history'
+                          ? 'Insufficient history'
+                          : 'Completed (mock)'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -191,9 +310,9 @@ export function VillageRecordsPage() {
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                     {(
                       [
-                        { key: 'villageId', label: 'Village ID', align: 'left' },
-                        { key: 'villageName', label: 'Village name', align: 'left' },
-                        { key: 'district', label: 'District', align: 'left' },
+                        { key: 'villageId', label: 'Village ID' },
+                        { key: 'villageName', label: 'Village name' },
+                        { key: 'district', label: 'District' },
                       ] as const
                     ).map((col) => (
                       <th key={col.key} className="px-4 py-3">
@@ -286,7 +405,6 @@ export function VillageRecordsPage() {
               </table>
             </div>
 
-            {/* Pagination footer */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-5 py-3 text-xs text-slate-600">
               <span>
                 Showing{' '}
@@ -417,22 +535,24 @@ export function VillageRecordsPage() {
                 ))}
               </dl>
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-                <Link
-                  to={`/explainability?village=${encodeURIComponent(activeRecord.villageId)}`}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-                >
-                  <Activity className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
-                  <span>Open Explainable AI</span>
-                </Link>
-                <Link
-                  to={`/forecasting?village=${encodeURIComponent(activeRecord.villageId)}`}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-                >
-                  <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Open Forecasting</span>
-                </Link>
-              </div>
+              {permissions.canViewExplainability && (
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+                  <Link
+                    to={`/explainability?village=${encodeURIComponent(activeRecord.villageId)}`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    <Activity className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
+                    <span>Open Explainable AI</span>
+                  </Link>
+                  <Link
+                    to={`/forecasting?village=${encodeURIComponent(activeRecord.villageId)}`}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                  >
+                    <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Open Forecasting</span>
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </div>

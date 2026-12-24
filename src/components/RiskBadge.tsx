@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Database, Info, Server } from 'lucide-react';
+import { API_CONFIG } from '../services/config';
 import type { AlertStatus, RiskLevel } from '../types';
 
 export const RISK_PALETTE: Record<
@@ -64,6 +65,25 @@ export function formatMonthLabel(yyyyMm: string): string {
   return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 }
 
+export function DataSourceIndicator({ compact = false }: { compact?: boolean }) {
+  const isMock = API_CONFIG.useMockApi;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${
+        compact ? 'text-xs' : 'text-[13px]'
+      } ${isMock ? 'text-amber-900' : 'text-teal-800'}`}
+      title={isMock ? 'Using local mock API services' : `Connected to ${API_CONFIG.baseUrl}`}
+    >
+      {isMock ? (
+        <Database className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+      ) : (
+        <Server className="h-3.5 w-3.5 shrink-0 text-teal-700" aria-hidden="true" />
+      )}
+      <span>{API_CONFIG.dataSourceLabel}</span>
+    </span>
+  );
+}
+
 export function ResearchDisclaimer({ compact = false }: { compact?: boolean }) {
   return (
     <div
@@ -77,7 +97,7 @@ export function ResearchDisclaimer({ compact = false }: { compact?: boolean }) {
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
           <span>Research prototype using synthetic data. Not for real-world public health decisions.</span>
         </span>
-        <span className="text-amber-800 whitespace-nowrap">Data scope: Synthetic sandbox</span>
+        <DataSourceIndicator compact />
       </div>
     </div>
   );

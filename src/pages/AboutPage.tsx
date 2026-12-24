@@ -46,11 +46,11 @@ export function AboutPage() {
     {
       title: 'Future scope',
       list: [
-        'Connect this React frontend to an external Python FastAPI backend exposing /api/dashboard/stats, /api/predict, /api/explainability, /api/forecasts, and /api/alerts.',
-        'Persist village records, generated predictions, and alert review history in Supabase PostgreSQL managed exclusively by the FastAPI server.',
-        'Replace mocked login with Supabase Auth role-based access control for Administrators, Health Officers, and Field Workers.',
-        'Integrate authorized, anonymized historical datasets and rigorous cross-validation before drawing any empirical performance conclusions.',
-        'Evaluate automated SMS or email notification dispatch for verified high-risk advisories in controlled field studies.',
+        'Connect this React frontend to an external Python FastAPI backend exposing typed endpoints for auth verification, dashboard stats, manual observations, CSV validation, batch prediction, SHAP explanations, forecasts, alerts, and user management.',
+        'Persist the core entities in Supabase PostgreSQL managed by FastAPI: User profiles, Villages, Monthly observations, Uploaded files, Predictions, SHAP explanations, and Alerts.',
+        'Replace demo authentication with Supabase Auth and enforce real RBAC authorization server-side inside FastAPI and Supabase Row-Level Security.',
+        'Generate all 38 engineered lag and rolling-window ML features exclusively on the backend before model inference.',
+        'Validate models on authorized, anonymized historical datasets before drawing any empirical or clinical conclusions.',
       ],
     },
   ];

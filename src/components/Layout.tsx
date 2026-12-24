@@ -6,6 +6,7 @@ import {
   BookOpen,
   Database,
   Droplets,
+  FileSpreadsheet,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -13,32 +14,45 @@ import {
   SlidersHorizontal,
   TrendingUp,
   UserCircle,
+  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiService } from '../services/api';
 import type { AlertItem } from '../types';
+import { ROLE_PERMISSIONS } from '../utils/rbac';
 import { ResearchDisclaimer, RiskIndicator } from './RiskBadge';
 
-const NAV_ITEMS = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/map', label: 'Risk Map', icon: MapPin },
-  { to: '/predict', label: 'Risk Prediction', icon: SlidersHorizontal },
-  { to: '/explainability', label: 'Explainable AI', icon: Activity },
-  { to: '/forecasting', label: 'Disease Forecasting', icon: TrendingUp },
-  { to: '/alerts', label: 'Alerts', icon: Bell },
-  { to: '/records', label: 'Village Records', icon: Database },
-  { to: '/about', label: 'About Project', icon: BookOpen },
+interface NavEntry {
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  group: 'main' | 'admin' | 'info';
+}
+
+const ALL_NAV_ITEMS: NavEntry[] = [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'main' },
+  { to: '/map', label: 'Risk Map', icon: MapPin, group: 'main' },
+  { to: '/predict', label: 'Data & Prediction', icon: SlidersHorizontal, group: 'main' },
+  { to: '/explainability', label: 'Explainable AI', icon: Activity, group: 'main' },
+  { to: '/forecasting', label: 'Disease Forecasting', icon: TrendingUp, group: 'main' },
+  { to: '/alerts', label: 'Alerts', icon: Bell, group: 'main' },
+  { to: '/records', label: 'Village Records', icon: Database, group: 'main' },
+  { to: '/datasets', label: 'Uploaded Datasets', icon: FileSpreadsheet, group: 'admin' },
+  { to: '/users', label: 'User Management', icon: Users, group: 'admin' },
+  { to: '/about', label: 'About Project', icon: BookOpen, group: 'info' },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
-  '/dashboard': 'Overview Dashboard',
+  '/dashboard': 'Dashboard',
   '/map': 'Geospatial Risk Map',
-  '/predict': 'Risk Prediction',
+  '/predict': 'Data Submission & Risk Prediction',
   '/explainability': 'Explainable AI',
   '/forecasting': 'Disease Forecasting',
   '/alerts': 'Early Warning Alerts',
-  '/records': 'Village Records & History',
+  '/records': 'Village Records & Prediction History',
+  '/datasets': 'Uploaded Datasets',
+  '/users': 'User Management',
   '/about': 'About Project',
 };
 
@@ -54,7 +68,21 @@ export function Layout() {
   const notifRef = useRef<HTMLDivElement | null>(null);
   const profileRef = useRef<HTMLDivElement | null>(null);
 
+  const role = user?.role ?? 'Field Worker';
+  const permissions = ROLE_PERMISSIONS[role];
+
+  const allowedNavItems = ALL_NAV_ITEMS.filter((item) =>
+    permissions.allowedRoutes.includes(item.to)
+  );
+  const mainNav = allowedNavItems.filter((i) => i.group === 'main');
+  const adminNav = allowedNavItems.filter((i) => i.group === 'admin');
+  const infoNav = allowedNavItems.filter((i) => i.group === 'info');
+
   useEffect(() => {
+    if (!permissions.canViewAlerts) {
+      setAlerts([]);
+      return;
+    }
     let active = true;
     apiService
       .getAlerts()
@@ -67,7 +95,7 @@ export function Layout() {
     return () => {
       active = false;
     };
-  }, [location.pathname]);
+  }, [location.pathname, permissions.canViewAlerts]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -87,11 +115,40 @@ export function Layout() {
   }, [location.pathname]);
 
   const unreadAlerts = alerts.filter((a) => a.status === 'New');
-  const currentTitle = ROUTE_TITLES[location.pathname] ?? 'Rural Water Risk';
+  const currentTitle =
+    ROUTE_TITLES[location.pathname] ?? 'Early Warning System';
 
   const handleLogout = () => {
     logout();
     navigate('/login', { replace: true });
+  };
+
+  const renderNavLink = (item: NavEntry) => {
+    const Icon = item.icon;
+    const label =
+      item.to === '/records' && role === 'Field Worker' ? 'My Submissions' : item.label;
+    return (
+      <li key={item.to}>
+        <NavLink
+          to={item.to}
+          className={({ isActive }) =>
+            `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+              isActive
+                ? 'bg-teal-50 text-teal-800'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`
+          }
+        >
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{label}</span>
+          {item.to === '/alerts' && unreadAlerts.length > 0 && (
+            <span className="ml-auto text-xs font-mono font-medium text-red-700 tabular-nums">
+              {unreadAlerts.length}
+            </span>
+          )}
+        </NavLink>
+      </li>
+    );
   };
 
   return (
@@ -105,22 +162,22 @@ export function Layout() {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Role-aware Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
+        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
           <NavLink
             to="/dashboard"
-            className="flex items-center gap-2.5 text-slate-900 whitespace-nowrap shrink-0"
+            className="flex min-w-0 items-center gap-2.5 text-slate-900"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 text-white">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white">
               <Droplets className="h-4.5 w-4.5" aria-hidden="true" />
             </span>
-            <span className="font-display text-base font-bold tracking-tight">
-              Rural Water Risk
+            <span className="font-display text-sm font-bold leading-tight tracking-tight truncate">
+              Early Warning System
             </span>
           </NavLink>
           <button
@@ -133,40 +190,34 @@ export function Layout() {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
-          <ul className="space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
-                        isActive
-                          ? 'bg-teal-50 text-teal-800'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                      }`
-                    }
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
-                    {item.to === '/alerts' && unreadAlerts.length > 0 && (
-                      <span className="ml-auto text-xs font-mono font-medium text-red-700 tabular-nums">
-                        {unreadAlerts.length}
-                      </span>
-                    )}
-                  </NavLink>
-                </li>
-              );
-            })}
-          </ul>
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Main navigation">
+          <div>
+            <div className="px-3 pb-1.5 text-[11px] font-semibold text-slate-400">
+              {role} workspace
+            </div>
+            <ul className="space-y-1">{mainNav.map(renderNavLink)}</ul>
+          </div>
+
+          {adminNav.length > 0 && (
+            <div className="border-t border-slate-100 pt-4">
+              <div className="px-3 pb-1.5 text-[11px] font-semibold text-slate-400">
+                Administration
+              </div>
+              <ul className="space-y-1">{adminNav.map(renderNavLink)}</ul>
+            </div>
+          )}
+
+          {infoNav.length > 0 && (
+            <div className="border-t border-slate-100 pt-4">
+              <ul className="space-y-1">{infoNav.map(renderNavLink)}</ul>
+            </div>
+          )}
         </nav>
 
-        <div className="border-t border-slate-200 px-5 py-4 text-xs text-slate-500">
-          <div className="font-medium text-slate-700">Academic Prototype</div>
-          <div className="mt-0.5 leading-relaxed">
-            Telangana synthetic dataset · Mock API mode
+        <div className="border-t border-slate-200 px-4 py-4 text-xs text-slate-500">
+          <div className="font-medium text-slate-700">{role}</div>
+          <div className="mt-1 leading-relaxed text-[11px]">
+            Academic research prototype · Synthetic Telangana data
           </div>
         </div>
       </aside>
@@ -192,69 +243,71 @@ export function Layout() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Notifications */}
-            <div className="relative" ref={notifRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setNotifOpen((prev) => !prev);
-                  setProfileOpen(false);
-                }}
-                className="relative flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
-                aria-label="View alert notifications"
-                aria-expanded={notifOpen}
-              >
-                <Bell className="h-4 w-4" />
-                {unreadAlerts.length > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white tabular-nums">
-                    {unreadAlerts.length}
-                  </span>
-                )}
-              </button>
-
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white shadow-lg">
-                  <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-                    <span className="text-sm font-semibold text-slate-900">
-                      Recent Mock Alerts
+            {/* Notifications only for roles with alert view permission */}
+            {permissions.canViewAlerts && (
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifOpen((prev) => !prev);
+                    setProfileOpen(false);
+                  }}
+                  className="relative flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                  aria-label="View alert notifications"
+                  aria-expanded={notifOpen}
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadAlerts.length > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white tabular-nums">
+                      {unreadAlerts.length}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNotifOpen(false);
-                        navigate('/alerts');
-                      }}
-                      className="text-xs font-medium text-teal-700 hover:underline whitespace-nowrap"
-                    >
-                      View all
-                    </button>
-                  </div>
-                  <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
-                    {alerts.slice(0, 4).map((alert) => (
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white shadow-lg">
+                    <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+                      <span className="text-sm font-semibold text-slate-900">
+                        Recent Mock Alerts
+                      </span>
                       <button
-                        key={alert.id}
                         type="button"
                         onClick={() => {
                           setNotifOpen(false);
                           navigate('/alerts');
                         }}
-                        className="w-full px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                        className="text-xs font-medium text-teal-700 hover:underline whitespace-nowrap"
                       >
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-slate-900 truncate">
-                            {alert.villageName}
-                          </span>
-                          <RiskIndicator risk={alert.predictedRisk} showSuffix={false} />
-                        </div>
-                        <div className="mt-1 text-xs text-slate-500">
-                          {alert.district} · {alert.alertDate} · {alert.status}
-                        </div>
+                        View all
                       </button>
-                    ))}
+                    </div>
+                    <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                      {alerts.slice(0, 4).map((alert) => (
+                        <button
+                          key={alert.id}
+                          type="button"
+                          onClick={() => {
+                            setNotifOpen(false);
+                            navigate('/alerts');
+                          }}
+                          className="w-full px-4 py-3 text-left transition-colors hover:bg-slate-50"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-slate-900 truncate">
+                              {alert.villageName}
+                            </span>
+                            <RiskIndicator risk={alert.predictedRisk} showSuffix={false} />
+                          </div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            {alert.district} · {alert.alertDate} · {alert.status}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
             {/* Profile */}
             <div className="relative" ref={profileRef}>
@@ -273,7 +326,7 @@ export function Layout() {
                     {user?.name ?? 'Demo User'}
                   </div>
                   <div className="text-[11px] text-slate-500 whitespace-nowrap">
-                    {user?.role ?? 'Health Officer'}
+                    {role}
                   </div>
                 </div>
               </button>
@@ -286,7 +339,7 @@ export function Layout() {
                     </div>
                     <div className="text-xs text-slate-500 truncate">{user?.email}</div>
                     <div className="mt-1 text-xs text-teal-800">
-                      {user?.role} · {user?.isDemo ? 'Demo session' : 'Mock login'}
+                      {role} · Demo authentication
                     </div>
                   </div>
                   <div className="p-2">
@@ -303,7 +356,6 @@ export function Layout() {
               )}
             </div>
 
-            {/* Direct Logout button on desktop for immediate visibility */}
             <button
               type="button"
               onClick={handleLogout}
@@ -316,7 +368,7 @@ export function Layout() {
           </div>
         </header>
 
-        {/* Global prototype disclaimer */}
+        {/* Global prototype disclaimer + explicit data source mode */}
         <ResearchDisclaimer compact />
 
         {/* Page outlet */}

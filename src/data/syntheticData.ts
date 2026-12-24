@@ -4,7 +4,10 @@ import type {
   ForecastSeries,
   MonthlyHistoricalPoint,
   MonthlyRiskTrend,
+  PredictionOutput,
   RiskLevel,
+  UploadedFileRecord,
+  UserProfile,
   VillageRecord,
   WaterSourceType,
 } from '../types';
@@ -671,3 +674,162 @@ export const INITIAL_SYNTHETIC_ALERTS: AlertItem[] = [
     source: 'Mock alert (prototype)',
   },
 ];
+
+export const AVAILABLE_OBSERVATION_MONTHS = [
+  '2026-03',
+  '2026-02',
+  '2026-01',
+  '2025-12',
+  '2025-11',
+  '2025-10',
+] as const;
+
+export function buildSyntheticMapSnapshot(observationMonth: string): VillageRecord[] {
+  if (observationMonth === OBSERVATION_MONTH) {
+    return SYNTHETIC_VILLAGE_RECORDS.map((r) => ({ ...r }));
+  }
+
+  return SYNTHETIC_VILLAGE_RECORDS.map((v) => {
+    const hist = SYNTHETIC_FORECAST_MAP[v.villageId]?.historical.find(
+      (h) => h.month === observationMonth
+    );
+    if (!hist) return { ...v, observationMonth };
+
+    const predictedCases = Math.max(1, Math.round(hist.reportedCases * (hist.riskLevel === 'High' ? 1.28 : hist.riskLevel === 'Medium' ? 1.15 : 1.04)));
+    const probs =
+      hist.riskLevel === 'High'
+        ? { low: 0.08, medium: 0.24, high: 0.68 }
+        : hist.riskLevel === 'Medium'
+          ? { low: 0.25, medium: 0.54, high: 0.21 }
+          : { low: 0.84, medium: 0.12, high: 0.04 };
+
+    return {
+      ...v,
+      id: `rec-${observationMonth}-${v.villageId}`,
+      observationMonth,
+      rainfallMm: hist.rainfallMm,
+      turbidityNtu: hist.turbidityNtu,
+      reportedCasesCurrentMonth: hist.reportedCases,
+      predictedCasesNextMonth: predictedCases,
+      predictedRisk: hist.riskLevel,
+      predictionConfidencePct: Math.round(Math.max(probs.low, probs.medium, probs.high) * 100),
+      probabilities: probs,
+    };
+  });
+}
+
+export const INITIAL_USER_PROFILES: UserProfile[] = [
+  {
+    id: 'usr-admin-01',
+    name: 'Dr. Kavitha Rao (Demo)',
+    email: 'admin@demo.research.local',
+    role: 'Administrator',
+    districtScope: 'All Telangana districts (synthetic)',
+    isActive: true,
+    createdAt: '2026-01-12',
+    source: 'Mock profile (demo)',
+  },
+  {
+    id: 'usr-officer-01',
+    name: 'Anil Sharma (Demo)',
+    email: 'health.officer@demo.research.local',
+    role: 'Health Officer',
+    districtScope: 'All Telangana districts (synthetic)',
+    isActive: true,
+    createdAt: '2026-01-18',
+    source: 'Mock profile (demo)',
+  },
+  {
+    id: 'usr-officer-02',
+    name: 'Meena Reddy (Demo)',
+    email: 'officer.khammam@demo.research.local',
+    role: 'Health Officer',
+    districtScope: 'Khammam & Nalgonda (synthetic)',
+    isActive: true,
+    createdAt: '2026-02-02',
+    source: 'Mock profile (demo)',
+  },
+  {
+    id: 'usr-field-01',
+    name: 'Suresh Kumar (Demo)',
+    email: 'field.worker@demo.research.local',
+    role: 'Field Worker',
+    districtScope: 'Khammam (synthetic)',
+    isActive: true,
+    createdAt: '2026-02-14',
+    source: 'Mock profile (demo)',
+  },
+  {
+    id: 'usr-field-02',
+    name: 'Lakshmi Devi (Demo)',
+    email: 'field.adilabad@demo.research.local',
+    role: 'Field Worker',
+    districtScope: 'Adilabad (synthetic)',
+    isActive: false,
+    createdAt: '2026-02-20',
+    source: 'Mock profile (demo)',
+  },
+];
+
+export const INITIAL_UPLOADED_FILES: UploadedFileRecord[] = [
+  {
+    id: 'FILE-SYN-001',
+    filename: 'telangana_synthetic_2026_03_batch.csv',
+    sizeBytes: 4820,
+    uploadedByName: 'Anil Sharma (Demo)',
+    uploadedByEmail: 'health.officer@demo.research.local',
+    uploadedByRole: 'Health Officer',
+    totalRows: 24,
+    validRows: 24,
+    invalidRows: 0,
+    observationMonthRange: '2026-03',
+    status: 'Processed (mock)',
+    uploadedAt: '2026-03-26T09:15:00.000Z',
+    isMock: true,
+  },
+  {
+    id: 'FILE-SYN-002',
+    filename: 'khammam_historical_lag_seed.csv',
+    sizeBytes: 6144,
+    uploadedByName: 'Suresh Kumar (Demo)',
+    uploadedByEmail: 'field.worker@demo.research.local',
+    uploadedByRole: 'Field Worker',
+    totalRows: 12,
+    validRows: 11,
+    invalidRows: 1,
+    observationMonthRange: '2026-01 to 2026-03',
+    status: 'Processed (mock)',
+    uploadedAt: '2026-03-22T14:40:00.000Z',
+    isMock: true,
+  },
+];
+
+export const INITIAL_PREDICTION_HISTORY: PredictionOutput[] = SYNTHETIC_VILLAGE_RECORDS.slice(
+  0,
+  8
+).map((v, idx) => ({
+  id: `PRED-SYN-${String(idx + 1).padStart(3, '0')}`,
+  villageId: v.villageId,
+  villageName: v.villageName,
+  district: v.district,
+  latitude: v.latitude,
+  longitude: v.longitude,
+  observationMonth: v.observationMonth,
+  forecastMonth: FORECAST_MONTH,
+  predictedRisk: v.predictedRisk,
+  predictedCasesNextMonth: v.predictedCasesNextMonth,
+  predictionConfidencePct: v.predictionConfidencePct,
+  probabilities: v.probabilities,
+  topFeatures: v.topFeatures.slice(0, 5),
+  predictionStatus: 'completed_mock',
+  statusMessage: 'Mock sandbox prediction generated from synthetic monthly records.',
+  submittedByName: idx % 2 === 0 ? 'Suresh Kumar (Demo)' : 'Anil Sharma (Demo)',
+  submittedByEmail:
+    idx % 2 === 0 ? 'field.worker@demo.research.local' : 'health.officer@demo.research.local',
+  submittedByRole: idx % 2 === 0 ? 'Field Worker' : 'Health Officer',
+  submissionSource: idx % 3 === 0 ? 'csv' : 'manual',
+  dataScope: 'Synthetic sandbox',
+  isMockResult: true,
+  generatedAt: '2026-03-26T10:00:00.000Z',
+}));
+

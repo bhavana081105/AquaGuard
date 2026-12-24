@@ -66,7 +66,8 @@ export function AlertsPage() {
             Early Warning Alerts
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Prototype high-risk and medium-risk village warnings with recommended preventive actions.
+            Generated from mock prediction results: high-risk records create high-priority alerts
+            and medium-risk records create warning alerts. These are not verified disease outbreaks.
           </p>
         </div>
         <span className="text-xs font-medium text-amber-800">

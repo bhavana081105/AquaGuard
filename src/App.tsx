@@ -1,14 +1,17 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
+import { RoleProtectedRoute } from './components/RoleProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { RiskMapPage } from './pages/RiskMapPage';
-import { RiskPredictionPage } from './pages/RiskPredictionPage';
+import { DataSubmissionPage } from './pages/DataSubmissionPage';
 import { ExplainableAIPage } from './pages/ExplainableAIPage';
 import { ForecastingPage } from './pages/ForecastingPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { VillageRecordsPage } from './pages/VillageRecordsPage';
+import { DatasetsPage } from './pages/DatasetsPage';
+import { UserManagementPage } from './pages/UserManagementPage';
 import { AboutPage } from './pages/AboutPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -42,14 +45,86 @@ export default function App() {
             }
           >
             <Route index element={<Navigate to="/dashboard" replace />} />
-            <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="map" element={<RiskMapPage />} />
-            <Route path="predict" element={<RiskPredictionPage />} />
-            <Route path="explainability" element={<ExplainableAIPage />} />
-            <Route path="forecasting" element={<ForecastingPage />} />
-            <Route path="alerts" element={<AlertsPage />} />
-            <Route path="records" element={<VillageRecordsPage />} />
-            <Route path="about" element={<AboutPage />} />
+            <Route
+              path="dashboard"
+              element={
+                <RoleProtectedRoute requiredPath="/dashboard">
+                  <DashboardPage />
+                </RoleProtectedRoute>
+              }
+            />
+            <Route
+              path="map"
+              element={
+                <RoleProtectedRoute requiredPath="/map">
+                  <RiskMapPage />
+                </RoleProtectedRoute>
+              }
+            />
+            <Route
+              path="predict"
+              element={
+                <RoleProtectedRoute requiredPath="/predict">
+                  <DataSubmissionPage />
+                </RoleProtectedRoute>
+              }
+            />
+            <Route
+              path="explainability"
+              element={
+                <RoleProtectedRoute requiredPath="/explainability">
+                  <ExplainableAIPage />
+                </RoleProtectedRoute>
+              }
+            />
+            <Route
+              path="forecasting"
+              element={
+                <RoleProtectedRoute requiredPath="/forecasting">
+                  <ForecastingPage />
+                </RoleProtectedRoute>
+              }
+            />
+            <Route
+              path="alerts"
+              element={
+                <RoleProtectedRoute requiredPath="/alerts">
+                  <AlertsPage />
+                </RoleProtectedRoute>
+              }
+            />
+            <Route
+              path="records"
+              element={
+                <RoleProtectedRoute requiredPath="/records">
+                  <VillageRecordsPage />
+                </RoleProtectedRoute>
+              }
+            />
+            <Route
+              path="datasets"
+              element={
+                <RoleProtectedRoute requiredPath="/datasets">
+                  <DatasetsPage />
+                </RoleProtectedRoute>
+              }
+            />
+            <Route
+              path="users"
+              element={
+                <RoleProtectedRoute requiredPath="/users">
+                  <UserManagementPage />
+                </RoleProtectedRoute>
+              }
+            />
+            <Route
+              path="about"
+              element={
+                <RoleProtectedRoute requiredPath="/about">
+                  <AboutPage />
+                </RoleProtectedRoute>
+              }
+            />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

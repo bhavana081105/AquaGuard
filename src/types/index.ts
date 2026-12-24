@@ -11,6 +11,17 @@ export type WaterSourceType =
 
 export type AlertStatus = 'New' | 'Reviewed' | 'Resolved';
 
+export type PredictionStatus =
+  | 'completed_mock'
+  | 'completed_live'
+  | 'insufficient_history';
+
+export type DataSourceMode = 'mock' | 'fastapi';
+
+/**
+ * Supabase-ready Auth / User Profile model.
+ * In connected mode, FastAPI validates Supabase JWTs and enforces role permissions.
+ */
 export interface AuthUser {
   id: string;
   name: string;
@@ -18,6 +29,73 @@ export interface AuthUser {
   role: UserRole;
   districtScope: string;
   isDemo: boolean;
+}
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  districtScope: string;
+  isActive: boolean;
+  createdAt: string; // ISO date
+  source: 'Mock profile (demo)' | 'Database';
+}
+
+export interface VillageEntity {
+  villageId: string;
+  villageName: string;
+  district: string;
+  latitude: number;
+  longitude: number;
+  population: number;
+  waterSourceType: WaterSourceType;
+  isSynthetic: boolean;
+}
+
+export interface MonthlyObservation {
+  id: string;
+  villageId: string;
+  villageName: string;
+  district: string;
+  latitude: number;
+  longitude: number;
+  observationMonth: string; // YYYY-MM
+  population: number;
+  waterSourceType: WaterSourceType;
+  rainfallMm: number;
+  temperatureC: number;
+  humidityPct: number;
+  sanitationCoveragePct: number;
+  waterSupplyInterruptionHours: number;
+  stagnantWaterSites: number;
+  waterPh: number;
+  turbidityNtu: number;
+  tdsMgL: number;
+  residualChlorineMgL: number;
+  ecoliMpn: number;
+  reportedCasesCurrentMonth: number;
+  submittedByName?: string;
+  submittedByEmail?: string;
+  submittedByRole?: UserRole;
+  submissionSource?: 'manual' | 'csv' | 'seed';
+  createdAt?: string;
+}
+
+export interface UploadedFileRecord {
+  id: string;
+  filename: string;
+  sizeBytes: number;
+  uploadedByName: string;
+  uploadedByEmail: string;
+  uploadedByRole: UserRole;
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  observationMonthRange: string;
+  status: 'Processed (mock)' | 'Validation errors' | 'Processed';
+  uploadedAt: string;
+  isMock: boolean;
 }
 
 export interface RiskProbabilities {
@@ -63,6 +141,10 @@ export interface VillageRecord {
   probabilities: RiskProbabilities;
   topFeatures: FeatureContribution[];
   dataScope: 'Synthetic sandbox';
+  submittedByEmail?: string;
+  submittedByName?: string;
+  submittedByRole?: UserRole;
+  submissionSource?: 'manual' | 'csv' | 'seed';
 }
 
 export interface PredictionInput {
@@ -93,16 +175,62 @@ export interface PredictionOutput {
   villageId: string;
   villageName: string;
   district: string;
+  latitude: number;
+  longitude: number;
   observationMonth: string;
   forecastMonth: string;
-  predictedRisk: RiskLevel;
-  predictedCasesNextMonth: number;
-  predictionConfidencePct: number;
-  probabilities: RiskProbabilities;
+  predictedRisk: RiskLevel | null;
+  predictedCasesNextMonth: number | null;
+  predictionConfidencePct: number | null;
+  probabilities: RiskProbabilities | null;
   topFeatures: FeatureContribution[];
+  predictionStatus: PredictionStatus;
+  statusMessage: string;
+  requiredHistoricalMonths?: number;
+  availableHistoricalMonths?: number;
+  submittedByName?: string;
+  submittedByEmail?: string;
+  submittedByRole?: UserRole;
+  submissionSource?: 'manual' | 'csv' | 'seed';
   dataScope: 'Synthetic sandbox';
   isMockResult: boolean;
   generatedAt: string;
+}
+
+export interface CsvValidationRowError {
+  rowNumber: number;
+  field: string;
+  message: string;
+}
+
+export interface CsvInvalidRow {
+  rowNumber: number;
+  raw: Record<string, string>;
+  errors: CsvValidationRowError[];
+}
+
+export interface CsvValidationResult {
+  filename: string;
+  fileSizeBytes: number;
+  headers: string[];
+  missingHeaders: string[];
+  totalRows: number;
+  validRows: PredictionInput[];
+  invalidRows: CsvInvalidRow[];
+  previewRows: Record<string, string>[];
+}
+
+export interface BatchPredictionResult {
+  uploadedFile: UploadedFileRecord;
+  results: PredictionOutput[];
+  alertsGenerated: AlertItem[];
+  summary: {
+    total: number;
+    high: number;
+    medium: number;
+    low: number;
+    insufficientHistory: number;
+  };
 }
 
 export interface ExplainabilityData {
@@ -148,6 +276,7 @@ export interface ForecastSeries {
 
 export interface AlertItem {
   id: string;
+  predictionId?: string;
   villageId: string;
   villageName: string;
   district: string;
@@ -199,4 +328,10 @@ export interface DashboardStats {
   districtDistribution: DistrictRiskSummary[];
   waterQualitySummary: WaterQualitySummary[];
   recentAlerts: AlertItem[];
+  adminSummary?: {
+    totalUsers: number;
+    activeUsers: number;
+    uploadedFilesCount: number;
+    predictionHistoryCount: number;
+  };
 }
