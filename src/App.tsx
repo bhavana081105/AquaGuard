@@ -14,8 +14,25 @@ import { DatasetsPage } from './pages/DatasetsPage';
 import { UserManagementPage } from './pages/UserManagementPage';
 import { AboutPage } from './pages/AboutPage';
 
+function AuthLoadingScreen() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 text-slate-700">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <div
+          className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-teal-700"
+          aria-hidden="true"
+        />
+        <p className="text-sm font-medium text-slate-600">Verifying session...</p>
+      </div>
+    </div>
+  );
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) {
+    return <AuthLoadingScreen />;
+  }
   if (!user) {
     return <Navigate to="/login" replace />;
   }
@@ -23,7 +40,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function PublicLoginRoute() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) {
+    return <AuthLoadingScreen />;
+  }
   if (user) {
     return <Navigate to="/dashboard" replace />;
   }
