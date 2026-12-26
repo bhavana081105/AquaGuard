@@ -37,6 +37,7 @@ export interface UserProfile {
   email: string;
   role: UserRole;
   districtScope: string;
+  districtScopes?: string[];
   isActive: boolean;
   createdAt: string; // ISO date
   source: 'Mock profile (demo)' | 'Database';
