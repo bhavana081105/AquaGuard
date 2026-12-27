@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Droplets, Lock, Mail, User, UserCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Droplets, Lock, Mail, User, UserCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../types';
 
@@ -19,23 +19,28 @@ export function LoginPage() {
   const [role, setRole] = useState<UserRole>('Health Officer');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const visibleError = error ?? authError;
 
   const switchMode = (nextMode: 'signin' | 'signup') => {
-    if (isSupabaseMode) return;
     setMode(nextMode);
     setError(null);
+    setSuccessMessage(null);
     clearAuthError();
-    if (nextMode === 'signup' && email === 'officer@research-demo.local') {
-      setEmail('');
-      setPassword('');
+    if (nextMode === 'signup') {
+      if (!isSupabaseMode && email === 'officer@research-demo.local') {
+        setEmail('');
+        setPassword('');
+      }
+      setConfirmPassword('');
     }
   };
 
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccessMessage(null);
     clearAuthError();
     if (!email.trim() || !password) {
       setError('Please enter both your email address and password.');
@@ -56,8 +61,8 @@ export function LoginPage() {
 
   const handleSignUp = async (e: FormEvent) => {
     e.preventDefault();
-    if (isSupabaseMode) return;
     setError(null);
+    setSuccessMessage(null);
     clearAuthError();
     if (!name.trim()) {
       setError('Please enter your full name.');
@@ -77,8 +82,14 @@ export function LoginPage() {
     }
     setLoading(true);
     try {
-      await signup({ name, email, password, role });
-      navigate('/dashboard', { replace: true });
+      const result = await signup({ name, email, password });
+      if (result.status === 'signed_in') {
+        navigate('/dashboard', { replace: true });
+        return;
+      }
+      setSuccessMessage(result.message);
+      setPassword('');
+      setConfirmPassword('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create account.');
     } finally {
@@ -89,6 +100,7 @@ export function LoginPage() {
   const handleDemoLogin = async () => {
     if (isSupabaseMode) return;
     setError(null);
+    setSuccessMessage(null);
     clearAuthError();
     setLoading(true);
     try {
@@ -123,57 +135,63 @@ export function LoginPage() {
             </div>
           </div>
 
-          {/* Right panel: Sign in box (or Sign in / Sign up in mock mode) */}
+          {/* Right panel: Sign In / Create Account box */}
           <div className="p-8 lg:col-span-7 lg:p-10">
-            {isSupabaseMode ? (
-              <div>
-                <h1 className="text-lg font-semibold text-slate-900">Sign in</h1>
-                <p className="mt-1 text-xs text-slate-600">
+            <div
+              className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
+              role="tablist"
+              aria-label="Authentication mode"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signin'}
+                onClick={() => switchMode('signin')}
+                className={`rounded-md py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
+                  mode === 'signin'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signup'}
+                onClick={() => switchMode('signup')}
+                className={`rounded-md py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
+                  mode === 'signup'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+
+            <form
+              onSubmit={mode === 'signin' ? handleSignIn : handleSignUp}
+              className="mt-6 space-y-4"
+            >
+              {mode === 'signin' && isSupabaseMode && (
+                <p className="text-xs text-slate-600">
                   Use your assigned account credentials. Your role and access scope are loaded
                   from your database profile.
                 </p>
-              </div>
-            ) : (
-              <div
-                className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
-                role="tablist"
-                aria-label="Authentication mode"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'signin'}
-                  onClick={() => switchMode('signin')}
-                  className={`rounded-md py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
-                    mode === 'signin'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'signup'}
-                  onClick={() => switchMode('signup')}
-                  className={`rounded-md py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
-                    mode === 'signup'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Sign up
-                </button>
-              </div>
-            )}
+              )}
 
-            <form
-              onSubmit={isSupabaseMode || mode === 'signin' ? handleSignIn : handleSignUp}
-              className="mt-6 space-y-4"
-            >
-              {/* Role selector (mock mode only) */}
-              {!isSupabaseMode && (
+              {mode === 'signup' && (
+                <p className="text-xs text-slate-600">
+                  New accounts are assigned the{' '}
+                  <span className="font-semibold text-slate-800">Field Worker</span> role by
+                  default. Health Officer and Administrator access can only be granted by an
+                  Administrator.
+                </p>
+              )}
+
+              {/* Role selector (mock Sign In demo only; never shown on registration) */}
+              {!isSupabaseMode && mode === 'signin' && (
                 <fieldset>
                   <legend className="text-xs font-semibold text-slate-700">Role</legend>
                   <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -198,7 +216,7 @@ export function LoginPage() {
                 </fieldset>
               )}
 
-              {!isSupabaseMode && mode === 'signup' && (
+              {mode === 'signup' && (
                 <div>
                   <label htmlFor="signup-name" className="block text-xs font-semibold text-slate-700">
                     Full name
@@ -212,6 +230,7 @@ export function LoginPage() {
                       id="signup-name"
                       type="text"
                       autoComplete="name"
+                      required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Enter your full name"
@@ -234,7 +253,7 @@ export function LoginPage() {
                     id="auth-email"
                     type="email"
                     autoComplete="email"
-                    required={isSupabaseMode}
+                    required
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -258,26 +277,23 @@ export function LoginPage() {
                   <input
                     id="auth-password"
                     type="password"
-                    autoComplete={
-                      isSupabaseMode || mode === 'signin' ? 'current-password' : 'new-password'
-                    }
-                    required={isSupabaseMode}
+                    autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                    required
+                    minLength={mode === 'signup' ? 6 : undefined}
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
                       if (authError) clearAuthError();
                     }}
                     placeholder={
-                      isSupabaseMode || mode === 'signin'
-                        ? 'Enter password'
-                        : 'Minimum 6 characters'
+                      mode === 'signin' ? 'Enter password' : 'Minimum 6 characters'
                     }
                     className="w-full rounded-md border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
                   />
                 </div>
               </div>
 
-              {!isSupabaseMode && mode === 'signup' && (
+              {mode === 'signup' && (
                 <div>
                   <label
                     htmlFor="signup-confirm-password"
@@ -294,12 +310,24 @@ export function LoginPage() {
                       id="signup-confirm-password"
                       type="password"
                       autoComplete="new-password"
+                      required
+                      minLength={6}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter password"
                       className="w-full rounded-md border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
                     />
                   </div>
+                </div>
+              )}
+
+              {successMessage && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900"
+                >
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <span>{successMessage}</span>
                 </div>
               )}
 
@@ -319,12 +347,12 @@ export function LoginPage() {
                   className="flex-1 rounded-md bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-60 whitespace-nowrap"
                 >
                   {loading
-                    ? isSupabaseMode || mode === 'signin'
+                    ? mode === 'signin'
                       ? 'Signing in...'
                       : 'Creating account...'
-                    : isSupabaseMode || mode === 'signin'
-                      ? 'Sign in'
-                      : 'Sign up'}
+                    : mode === 'signin'
+                      ? 'Sign In'
+                      : 'Create Account'}
                 </button>
                 {!isSupabaseMode && mode === 'signin' && (
                   <button
@@ -339,12 +367,31 @@ export function LoginPage() {
                 )}
               </div>
 
-              {isSupabaseMode && (
-                <p className="pt-1 text-xs text-slate-500">
-                  Accounts are managed by an Administrator. If you need access or your account is
-                  inactive, contact your system administrator.
-                </p>
-              )}
+              <div className="pt-1 text-center text-xs text-slate-600">
+                {mode === 'signin' ? (
+                  <>
+                    Don&apos;t have an account?{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchMode('signup')}
+                      className="font-semibold text-teal-700 hover:text-teal-800 hover:underline"
+                    >
+                      Create Account
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Already have an account?{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchMode('signin')}
+                      className="font-semibold text-teal-700 hover:text-teal-800 hover:underline"
+                    >
+                      Sign In
+                    </button>
+                  </>
+                )}
+              </div>
             </form>
           </div>
         </div>

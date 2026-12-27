@@ -20,6 +20,11 @@ const ALLOWED_ROLES: readonly UserRole[] = [
 
 export type AuthMode = 'supabase' | 'mock';
 
+export interface SignupResult {
+  status: 'signed_in' | 'confirmation_required' | 'pending_approval';
+  message: string;
+}
+
 interface ProfileRow {
   id: string;
   name: string;
@@ -44,8 +49,8 @@ interface AuthContextValue {
     name: string;
     email: string;
     password: string;
-    role: UserRole;
-  }) => Promise<void>;
+    role?: UserRole;
+  }) => Promise<SignupResult>;
   demoLogin: (role?: UserRole) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -88,8 +93,20 @@ function formatSupabaseAuthError(error: unknown): string {
   if (lower.includes('email not confirmed')) {
     return 'Your email address has not been confirmed yet. Please check your inbox or contact your administrator.';
   }
+  if (lower.includes('already registered') || lower.includes('already exists')) {
+    return 'An account with this email address already exists. Please sign in instead.';
+  }
+  if (lower.includes('signups not allowed') || lower.includes('signup is disabled')) {
+    return 'Account registration is currently disabled. Please contact your administrator.';
+  }
+  if (lower.includes('password should be at least') || lower.includes('weak password')) {
+    return 'Password does not meet security requirements. Please use a stronger password (at least 6 characters).';
+  }
+  if (lower.includes('invalid email') || lower.includes('unable to validate email')) {
+    return 'Please enter a valid email address.';
+  }
   if (lower.includes('too many requests') || lower.includes('rate limit')) {
-    return 'Too many sign-in attempts. Please wait a moment and try again.';
+    return 'Too many requests. Please wait a moment and try again.';
   }
   if (lower.includes('failed to fetch') || lower.includes('network')) {
     return 'Unable to reach the authentication service. Please check your connection and Supabase configuration.';
@@ -98,7 +115,7 @@ function formatSupabaseAuthError(error: unknown): string {
     return 'This account has been disabled. Please contact your administrator.';
   }
 
-  return 'Unable to sign in. Please verify your credentials and try again.';
+  return 'Authentication failed. Please verify your details and try again.';
 }
 
 const AUTH_TIMEOUT_MS = 10000;
@@ -507,44 +524,140 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       name,
       email,
       password,
-      role,
     }: {
       name: string;
       email: string;
       password: string;
-      role: UserRole;
-    }) => {
-      if (authMode === 'supabase') {
-        throw new Error(
-          'Public self-registration is disabled. Contact your administrator for an account.'
-        );
-      }
+      role?: UserRole;
+    }): Promise<SignupResult> => {
+      const trimmedName = name.trim();
+      const normalizedEmail = email.trim();
 
-      if (!name.trim()) {
+      if (!trimmedName) {
         throw new Error('Please enter your full name.');
       }
-      if (!email.trim() || !email.includes('@')) {
+      if (!normalizedEmail || !normalizedEmail.includes('@')) {
         throw new Error('Please enter a valid email address.');
       }
       if (password.length < 6) {
         throw new Error('Password must be at least 6 characters.');
       }
+
+      if (authMode === 'supabase' && supabase) {
+        setAuthError(null);
+        inLoginFlowRef.current = true;
+        const requestId = ++profileRequestIdRef.current;
+
+        try {
+          let data: {
+            user: { id: string; identities?: unknown[] } | null;
+            session: unknown;
+          };
+          let error: unknown;
+
+          try {
+            // Only send display name metadata. The database trigger `on_auth_user_created`
+            // creates the public.profiles row strictly as least-privilege 'Field Worker'
+            // and ignores any client-supplied role or status fields.
+            const response = await withTimeout(
+              supabase.auth.signUp({
+                email: normalizedEmail,
+                password,
+                options: {
+                  data: {
+                    name: trimmedName,
+                    full_name: trimmedName,
+                  },
+                },
+              }),
+              AUTH_TIMEOUT_MS,
+              'Registration request timed out. Please check your connection and try again.'
+            );
+            data = response.data;
+            error = response.error;
+          } catch (timeoutErr) {
+            const message =
+              timeoutErr instanceof Error
+                ? timeoutErr.message
+                : 'Unable to reach the authentication service. Please try again.';
+            throw new Error(message);
+          }
+
+          if (error) {
+            throw new Error(formatSupabaseAuthError(error));
+          }
+
+          if (!data.user) {
+            throw new Error('Account creation failed. Please try again.');
+          }
+
+          // Supabase returns an empty identities array when email confirmation is enabled
+          // and the email is already registered (to avoid leaking account existence).
+          if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+            throw new Error(
+              'An account with this email address may already exist. Please try signing in instead.'
+            );
+          }
+
+          // Email confirmation enabled: no session is issued until the link is confirmed.
+          if (!data.session) {
+            return {
+              status: 'confirmation_required',
+              message:
+                'Account created successfully. Please check your email inbox to confirm your address before signing in. New accounts start with the Field Worker role.',
+            };
+          }
+
+          // Immediate session issued: verify the trigger-created profile from public.profiles.
+          const profileResult = await syncSupabaseSessionUser(
+            data.user.id,
+            requestId,
+            true
+          );
+
+          if (!profileResult.ok) {
+            // Clear authError banner so the registration view shows a calm approval/status message.
+            if (mountedRef.current) {
+              setAuthError(null);
+            }
+            if (profileResult.message.toLowerCase().includes('inactive')) {
+              return {
+                status: 'pending_approval',
+                message:
+                  'Account created successfully. Your account is pending administrator activation before you can sign in.',
+              };
+            }
+            throw new Error(profileResult.message);
+          }
+
+          return {
+            status: 'signed_in',
+            message: `Account created successfully with the ${profileResult.user.role} role.`,
+          };
+        } finally {
+          inLoginFlowRef.current = false;
+        }
+      }
+
+      // Mock fallback: always assign least-privilege Field Worker role during self-registration
       await new Promise((resolve) => setTimeout(resolve, 250));
 
       setAuthError(null);
       persistMockUser({
         id: `mock-user-${Date.now()}`,
-        name: name.trim(),
-        email: email.trim(),
-        role,
-        districtScope:
-          role === 'Field Worker'
-            ? 'Khammam (synthetic)'
-            : 'All Telangana districts (synthetic)',
+        name: trimmedName,
+        email: normalizedEmail,
+        role: 'Field Worker',
+        districtScope: 'Unassigned (synthetic)',
         isDemo: false,
       });
+
+      return {
+        status: 'signed_in',
+        message: 'Account created with the Field Worker role (demo mode).',
+      };
     },
-    [authMode, persistMockUser]
+    [authMode, persistMockUser, syncSupabaseSessionUser]
   );
 
   const demoLogin = useCallback(
