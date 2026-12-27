@@ -489,6 +489,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!result.ok) {
             throw new Error(result.message);
           }
+          if (role && isValidUserRole(role) && result.user.role !== role) {
+            const message = `Your account is assigned the ${result.user.role} role. Please select that role and try again.`;
+            await rejectSupabaseSession(message, requestId, true);
+            throw new Error(message);
+          }
         } finally {
           inLoginFlowRef.current = false;
         }

@@ -48,9 +48,7 @@ export function LoginPage() {
     }
     setLoading(true);
     try {
-      await login(
-        isSupabaseMode ? { email, password } : { email, password, role }
-      );
+      await login({ email, password, role });
       navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
@@ -176,8 +174,8 @@ export function LoginPage() {
             >
               {mode === 'signin' && isSupabaseMode && (
                 <p className="text-xs text-slate-600">
-                  Use your assigned account credentials. Your role and access scope are loaded
-                  from your database profile.
+                  Choose the role assigned to your account. Access scope is loaded from your
+                  database profile.
                 </p>
               )}
 
@@ -190,8 +188,8 @@ export function LoginPage() {
                 </p>
               )}
 
-              {/* Role selector (mock Sign In demo only; never shown on registration) */}
-              {!isSupabaseMode && mode === 'signin' && (
+              {/* Role selector (never shown on registration) */}
+              {mode === 'signin' && (
                 <fieldset>
                   <legend className="text-xs font-semibold text-slate-700">Role</legend>
                   <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
