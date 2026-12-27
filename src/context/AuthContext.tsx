@@ -101,9 +101,31 @@ function formatSupabaseAuthError(error: unknown): string {
   return 'Unable to sign in. Please verify your credentials and try again.';
 }
 
+const AUTH_TIMEOUT_MS = 10000;
+const SIGN_OUT_TIMEOUT_MS = 5000;
+
+function withTimeout<T>(
+  promise: PromiseLike<T>,
+  timeoutMs: number,
+  timeoutMessage: string
+): Promise<T> {
+  let timerId: number | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timerId = window.setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, timeoutMs);
+  });
+
+  return Promise.race([Promise.resolve(promise), timeoutPromise]).finally(() => {
+    if (timerId !== undefined) {
+      window.clearTimeout(timerId);
+    }
+  });
+}
+
 type ProfileValidationResult =
-  | { ok: true; user: AuthUser }
-  | { ok: false; message: string };
+  | { ok: true; user: AuthUser; shouldSignOut?: boolean }
+  | { ok: false; message: string; shouldSignOut: boolean };
 
 /**
  * Fetches the authenticated user's authoritative profile from `public.profiles`.
@@ -113,20 +135,45 @@ async function fetchAndValidateProfile(
   userId: string
 ): Promise<ProfileValidationResult> {
   if (!supabase) {
-    return { ok: false, message: 'Supabase authentication is not configured.' };
+    return {
+      ok: false,
+      message: 'Supabase authentication is not configured.',
+      shouldSignOut: false,
+    };
   }
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, name, email, role, district_scope, is_active')
-    .eq('id', userId)
-    .maybeSingle<ProfileRow>();
+  let data: ProfileRow | null = null;
+  let error: unknown = null;
+
+  try {
+    const response = await withTimeout(
+      supabase
+        .from('profiles')
+        .select('id, name, email, role, district_scope, is_active')
+        .eq('id', userId)
+        .maybeSingle<ProfileRow>(),
+      AUTH_TIMEOUT_MS,
+      'Profile verification timed out. Please check your connection and try again.'
+    );
+    data = response.data;
+    error = response.error;
+  } catch (err) {
+    return {
+      ok: false,
+      message:
+        err instanceof Error && err.message.toLowerCase().includes('timed out')
+          ? err.message
+          : 'Unable to verify your user profile from the database. Please try again or contact your administrator.',
+      shouldSignOut: false,
+    };
+  }
 
   if (error) {
     return {
       ok: false,
       message:
         'Unable to verify your user profile from the database. Please try again or contact your administrator.',
+      shouldSignOut: false,
     };
   }
 
@@ -135,6 +182,7 @@ async function fetchAndValidateProfile(
       ok: false,
       message:
         'No user profile was found for this account. Contact your administrator to provision access.',
+      shouldSignOut: true,
     };
   }
 
@@ -143,6 +191,7 @@ async function fetchAndValidateProfile(
       ok: false,
       message:
         'Your account is inactive. Please contact your administrator to restore access.',
+      shouldSignOut: true,
     };
   }
 
@@ -151,6 +200,7 @@ async function fetchAndValidateProfile(
       ok: false,
       message:
         'Your account does not have a valid assigned role. Please contact your administrator.',
+      shouldSignOut: true,
     };
   }
 
@@ -159,6 +209,7 @@ async function fetchAndValidateProfile(
       ok: false,
       message:
         'Your user profile is missing a valid email address. Please contact your administrator.',
+      shouldSignOut: true,
     };
   }
 
@@ -209,25 +260,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const rejectSupabaseSession = useCallback(async (message: string, requestId: number) => {
-    if (!mountedRef.current || requestId !== profileRequestIdRef.current) {
-      return;
-    }
-    setUser(null);
-    setAuthError(message);
-    setLoading(false);
-
-    if (supabase) {
-      rejectingSessionRef.current = true;
-      try {
-        await supabase.auth.signOut();
-      } catch {
-        // Local state is already cleared even if signOut request fails
-      } finally {
-        rejectingSessionRef.current = false;
+  const rejectSupabaseSession = useCallback(
+    async (message: string, requestId: number, shouldSignOut = true) => {
+      if (!mountedRef.current || requestId !== profileRequestIdRef.current) {
+        return;
       }
-    }
-  }, []);
+      setUser(null);
+      setAuthError(message);
+      setLoading(false);
+
+      if (shouldSignOut && supabase) {
+        rejectingSessionRef.current = true;
+        try {
+          await withTimeout(
+            supabase.auth.signOut(),
+            SIGN_OUT_TIMEOUT_MS,
+            'Sign-out request timed out.'
+          );
+        } catch {
+          // Local state is already cleared even if signOut request fails or times out
+        } finally {
+          rejectingSessionRef.current = false;
+        }
+      }
+    },
+    []
+  );
 
   const syncSupabaseSessionUser = useCallback(
     async (userId: string, requestId: number, clearPreviousError: boolean) => {
@@ -237,7 +295,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (!result.ok) {
-        await rejectSupabaseSession(result.message, requestId);
+        await rejectSupabaseSession(result.message, requestId, result.shouldSignOut);
         return result;
       }
 
@@ -262,12 +320,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const client = supabase;
-    let initialBootstrapDone = false;
+    const pendingTimers: number[] = [];
 
     const bootstrapSession = async () => {
       const requestId = ++profileRequestIdRef.current;
       try {
-        const { data, error } = await client.auth.getSession();
+        const { data, error } = await withTimeout(
+          client.auth.getSession(),
+          AUTH_TIMEOUT_MS,
+          'Session verification timed out. Please sign in again.'
+        );
         if (!mountedRef.current || requestId !== profileRequestIdRef.current) {
           return;
         }
@@ -283,15 +345,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         await syncSupabaseSessionUser(data.session.user.id, requestId, true);
-      } catch {
+      } catch (err) {
         if (!mountedRef.current || requestId !== profileRequestIdRef.current) {
           return;
         }
         setUser(null);
-        setAuthError('Unable to restore your session. Please sign in again.');
+        setAuthError(
+          err instanceof Error && err.message.toLowerCase().includes('timed out')
+            ? err.message
+            : 'Unable to restore your session. Please sign in again.'
+        );
         setLoading(false);
-      } finally {
-        initialBootstrapDone = true;
       }
     };
 
@@ -302,14 +366,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } = client.auth.onAuthStateChange((event, session) => {
       if (!mountedRef.current) return;
 
+      // Initial session restoration is owned by bootstrapSession() to prevent
+      // INITIAL_SESSION from superseding getSession() and stranding loading=true.
+      if (event === 'INITIAL_SESSION') {
+        return;
+      }
+
       if (event === 'SIGNED_OUT' || !session?.user) {
         // Do not wipe authError or bump requestId when signOut is triggered by our own rejection
         if (!inLoginFlowRef.current && !rejectingSessionRef.current) {
           profileRequestIdRef.current += 1;
           setUser(null);
-          if (initialBootstrapDone) {
-            setLoading(false);
-          }
+          setLoading(false);
         }
         return;
       }
@@ -323,17 +391,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         const userId = session.user.id;
         const shouldClearError = event === 'SIGNED_IN';
-        window.setTimeout(() => {
+        const timerId = window.setTimeout(() => {
           if (!mountedRef.current) return;
           if (inLoginFlowRef.current && event === 'SIGNED_IN') return;
           const requestId = ++profileRequestIdRef.current;
           void syncSupabaseSessionUser(userId, requestId, shouldClearError);
         }, 0);
+        pendingTimers.push(timerId);
       }
     });
 
     return () => {
       mountedRef.current = false;
+      pendingTimers.forEach((id) => window.clearTimeout(id));
       subscription.unsubscribe();
     };
   }, [authMode, syncSupabaseSessionUser]);
@@ -359,10 +429,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const requestId = ++profileRequestIdRef.current;
 
         try {
-          const { data, error } = await supabase.auth.signInWithPassword({
-            email: normalizedEmail,
-            password,
-          });
+          let data: { user: { id: string } | null };
+          let error: unknown;
+
+          try {
+            const response = await withTimeout(
+              supabase.auth.signInWithPassword({
+                email: normalizedEmail,
+                password,
+              }),
+              AUTH_TIMEOUT_MS,
+              'Sign-in request timed out. Please check your connection and try again.'
+            );
+            data = response.data;
+            error = response.error;
+          } catch (timeoutErr) {
+            const message =
+              timeoutErr instanceof Error
+                ? timeoutErr.message
+                : 'Unable to reach the authentication service. Please try again.';
+            if (mountedRef.current) {
+              setAuthError(message);
+            }
+            throw new Error(message);
+          }
 
           if (error) {
             const friendly = formatSupabaseAuthError(error);
@@ -490,7 +580,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setLoading(false);
       try {
-        await supabase.auth.signOut();
+        await withTimeout(
+          supabase.auth.signOut(),
+          SIGN_OUT_TIMEOUT_MS,
+          'Sign-out request timed out.'
+        );
       } catch {
         // Local session state is already cleared
       }

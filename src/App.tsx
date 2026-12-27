@@ -1,3 +1,4 @@
+import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
@@ -14,15 +15,56 @@ import { DatasetsPage } from './pages/DatasetsPage';
 import { UserManagementPage } from './pages/UserManagementPage';
 import { AboutPage } from './pages/AboutPage';
 
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Error details intentionally withheld from UI to avoid exposing sensitive info
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 text-slate-900">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+            <h1 className="font-display text-lg font-semibold text-slate-900">
+              Something went wrong
+            </h1>
+            <p className="mt-2 text-sm text-slate-600">
+              The application encountered an unexpected error while loading. Reload the page to
+              try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-5 rounded-md bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+            >
+              Reload page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function AuthLoadingScreen() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 text-slate-700">
-      <div className="flex flex-col items-center gap-3 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white px-8 py-6 text-center shadow-sm">
         <div
           className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-teal-700"
           aria-hidden="true"
         />
-        <p className="text-sm font-medium text-slate-600">Verifying session...</p>
+        <p className="text-sm font-medium text-slate-700">Verifying session...</p>
       </div>
     </div>
   );
@@ -52,8 +94,9 @@ function PublicLoginRoute() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
         <Routes>
           <Route path="/login" element={<PublicLoginRoute />} />
           <Route
@@ -150,5 +193,6 @@ export default function App() {
         </Routes>
       </BrowserRouter>
     </AuthProvider>
+    </AppErrorBoundary>
   );
 }
