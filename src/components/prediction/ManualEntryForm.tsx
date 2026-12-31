@@ -5,6 +5,7 @@ import {
   type WeeklyBatchProgress,
   type WeeklyManualEntryPayload,
   type WeeklyVillage,
+  type WeeklyPredictionResponse,
 } from '../../services/api';
 
 const MEASUREMENTS = [
@@ -56,6 +57,8 @@ export function ManualEntryForm() {
   const [progress, setProgress] = useState<WeeklyBatchProgress | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [predicting, setPredicting] = useState(false);
+  const [predictionResult, setPredictionResult] = useState<WeeklyPredictionResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -100,6 +103,7 @@ export function ManualEntryForm() {
     event.preventDefault();
     setError(null);
     setNotice(null);
+    setPredictionResult(null);
     if (!isMonday(weekStart)) {
       setError('Choose a Monday as the week start date.');
       return;
@@ -146,6 +150,24 @@ export function ManualEntryForm() {
 
   const completed = progress?.completed_villages ?? 0;
   const percent = Math.round((completed / 60) * 100);
+
+  const handlePredict = async () => {
+    if (!progress?.batch?.id || !progress.ready_for_prediction) return;
+    setError(null);
+    setNotice(null);
+    setPredicting(true);
+    try {
+      const result = await weeklyManualService.runPrediction(progress.batch.id);
+      setPredictionResult(result);
+      setNotice('All 60 village predictions and their SHAP explanations were generated and saved.');
+      await refreshProgress();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Weekly prediction could not be completed.');
+      await refreshProgress().catch(() => undefined);
+    } finally {
+      setPredicting(false);
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -249,7 +271,32 @@ export function ManualEntryForm() {
           <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
             ML prediction stays locked until all 60 supported villages have an observation. Saving entries only stores draft data.
           </div>
-          {progress?.ready_for_prediction && <p className="mt-3 text-xs font-semibold text-emerald-700">All 60 entries are present. The batch is ready for the prediction step.</p>}
+          {progress?.ready_for_prediction && (
+            <div className="mt-4 space-y-3">
+              <p className="text-xs font-semibold text-emerald-700">All 60 entries are present. You can now run the weekly ML model.</p>
+              <button type="button" onClick={handlePredict} disabled={predicting}
+                className="w-full rounded-md bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+                {predicting ? 'Running weekly ML prediction…' : 'Run ML Prediction for all 60 villages'}
+              </button>
+            </div>
+          )}
+          {predictionResult && (
+            <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-3">
+              <p className="text-xs font-semibold text-slate-800">Prediction results · {predictionResult.predictions.length} villages</p>
+              <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+                {(['Low', 'Medium', 'High'] as const).map((risk) => (
+                  <div key={risk} className="rounded bg-white p-2">
+                    <p className="text-slate-500">{risk}</p>
+                    <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                      {predictionResult.predictions.filter((item) => item.predicted_risk === risk).length}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-slate-600">SHAP explanations: {predictionResult.explanations.length}. {predictionResult.persistence?.message}</p>
+              <p className="mt-2 text-xs text-amber-800">Synthetic research output only; not a confirmed outbreak or validated public-health warning.</p>
+            </div>
+          )}
         </section>
 
         <section className="rounded-lg border border-slate-200 bg-white p-5">
