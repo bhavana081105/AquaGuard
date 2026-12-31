@@ -1,0 +1,57 @@
+{
+  "selected_model": "XGBoost",
+  "feature_count": 32,
+  "feature_names": [
+    "rainfall_mm",
+    "rain_lag1",
+    "rain_lag2",
+    "rain_roll4",
+    "temperature_c",
+    "humidity_percent",
+    "flood_flag",
+    "ws",
+    "wc",
+    "population",
+    "src_code",
+    "sanitation_coverage_percent",
+    "water_supply_interruption_days",
+    "stagnant_water_sites",
+    "turbidity_ntu",
+    "turb_roll4",
+    "e_coli_cfu_100ml",
+    "ecoli_roll4",
+    "residual_chlorine_mg_l",
+    "ph",
+    "tds_mg_l",
+    "diarrhoea_cases_reported",
+    "diar_lag1",
+    "diar_lag2",
+    "diar_roll4",
+    "diar_roll12",
+    "fever_cases_reported",
+    "fever_roll4",
+    "same_source_lag1",
+    "same_source_lag2",
+    "nearby_lag1",
+    "nearby_lag2"
+  ],
+  "source_type_mapping": {
+    "Borewell": 0,
+    "Open well": 1,
+    "Piped supply": 2,
+    "Tanker": 3
+  },
+  "class_mapping": {
+    "Low": 0,
+    "Medium": 1,
+    "High": 2
+  },
+  "evaluation_folds": [
+    "2024",
+    "2025"
+  ],
+  "purge_days": 14,
+  "raw_dataset_rows": 12180,
+  "model_ready_rows": 12060,
+  "synthetic_data_warning": true
+}

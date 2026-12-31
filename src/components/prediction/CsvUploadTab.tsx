@@ -1,3 +1,4 @@
+
 import { useRef, useState, type DragEvent } from 'react';
 import {
   AlertTriangle,
@@ -8,431 +9,466 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
-import { apiService } from '../../services/api';
-import type { BatchPredictionResult, CsvValidationResult } from '../../types';
 import {
-  buildPredictionResultsCsv,
-  buildSampleCsvTemplate,
-  downloadTextFile,
-  formatFileSize,
-} from '../../utils/csvValidation';
-import { formatMonthLabel, RiskIndicator } from '../RiskBadge';
+  predictWeeklyCsv,
+  type WeeklyPredictionResponse,
+} from '../../services/api';
+import { formatFileSize } from '../../utils/csvValidation';
 
-export function CsvUploadTab({
-  onBatchComplete,
-}: {
-  onBatchComplete?: (batch: BatchPredictionResult) => void;
-}) {
-  const { user } = useAuth();
+const REQUIRED_COLUMNS = [
+  'village_id',
+  'week_start',
+  'week_of_year',
+  'population',
+  'latitude',
+  'longitude',
+  'water_source_id',
+  'water_source_type',
+  'rainfall_mm',
+  'temperature_c',
+  'humidity_percent',
+  'flood_flag',
+  'sanitation_coverage_percent',
+  'water_supply_interruption_days',
+  'stagnant_water_sites',
+  'turbidity_ntu',
+  'e_coli_cfu_100ml',
+  'residual_chlorine_mg_l',
+  'ph',
+  'tds_mg_l',
+  'diarrhoea_cases_reported',
+  'fever_cases_reported',
+];
+
+type Props = {
+  onBatchComplete?: (batch: import('../../types').BatchPredictionResult) => void;
+};
+
+export function CsvUploadTab({ onBatchComplete }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [validating, setValidating] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [validation, setValidation] = useState<CsvValidationResult | null>(null);
-  const [batchResult, setBatchResult] = useState<BatchPredictionResult | null>(null);
+  const [result, setResult] = useState<WeeklyPredictionResponse | null>(null);
 
-  const handleDownloadTemplate = () => {
-    downloadTextFile('synthetic_village_observations_template.csv', buildSampleCsvTemplate());
-  };
+  // Kept for compatibility with the existing parent component.
+  void onBatchComplete;
 
-  const handleFile = async (file: File) => {
+  const handleFile = async (selectedFile: File) => {
     setError(null);
-    setBatchResult(null);
+    setResult(null);
 
-    if (!file.name.toLowerCase().endsWith('.csv') && file.type !== 'text/csv') {
-      setError('Please upload a valid .csv file.');
+    if (!selectedFile.name.toLowerCase().endsWith('.csv')) {
+      setFile(null);
+      setError('Please select a CSV file.');
       return;
     }
 
-    setValidating(true);
     try {
-      const text = await file.text();
-      const result = await apiService.validateCsv(text, file.name, file.size);
-      setValidation(result);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to read or validate CSV file.');
-    } finally {
-      setValidating(false);
-    }
-  };
+      const content = await selectedFile.text();
+      const firstLine = content.replace(/^\uFEFF/, '').split(/\r?\n/)[0];
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) void handleFile(file);
-  };
-
-  const handleLoadSampleInline = async () => {
-    const csv = buildSampleCsvTemplate();
-    setError(null);
-    setBatchResult(null);
-    setValidating(true);
-    try {
-      const result = await apiService.validateCsv(
-        csv,
-        'sample_historical_and_current_synthetic.csv',
-        new Blob([csv]).size
+      const headers = firstLine.split(',').map((column) => column.trim());
+      const missingColumns = REQUIRED_COLUMNS.filter(
+        (column) => !headers.includes(column)
       );
-      setValidation(result);
-    } finally {
-      setValidating(false);
+
+      if (missingColumns.length > 0) {
+        setFile(null);
+        setError(
+          `This is not the required weekly dataset. Missing columns: ${missingColumns.join(', ')}`
+        );
+        return;
+      }
+
+      setFile(selectedFile);
+    } catch {
+      setFile(null);
+      setError('Unable to read this CSV file.');
     }
   };
 
-  const handleRunBatch = async () => {
-    if (!validation || validation.validRows.length === 0) return;
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragging(false);
+
+    const droppedFile = event.dataTransfer.files?.[0];
+    if (droppedFile) void handleFile(droppedFile);
+  };
+
+  const handleRunPrediction = async () => {
+    if (!file) return;
+
     setError(null);
     setProcessing(true);
+    setResult(null);
+
     try {
-      const res = await apiService.submitBatchPredictions(
-        validation.validRows,
-        {
-          filename: validation.filename,
-          sizeBytes: validation.fileSizeBytes,
-          totalRows: validation.totalRows,
-          invalidRows: validation.invalidRows.length,
-        },
-        user
-      );
-      setBatchResult(res);
-      onBatchComplete?.(res);
+      const response = await predictWeeklyCsv(file);
+      setResult(response);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Batch prediction request failed.');
+      setError(
+        err instanceof Error ? err.message : 'Weekly prediction failed.'
+      );
     } finally {
       setProcessing(false);
     }
   };
 
   const handleClear = () => {
-    setValidation(null);
-    setBatchResult(null);
+    setFile(null);
+    setResult(null);
     setError(null);
-    if (inputRef.current) inputRef.current.value = '';
+
+    if (inputRef.current) {
+      inputRef.current.value = '';
+    }
   };
 
   const handleDownloadResults = () => {
-    if (!batchResult) return;
-    downloadTextFile(
-      `prediction_results_${batchResult.uploadedFile.filename}`,
-      buildPredictionResultsCsv(batchResult.results)
+    if (!result) return;
+
+    const headers = [
+      'village_id',
+      'week_start',
+      'predicted_risk',
+      'probability_low',
+      'probability_medium',
+      'probability_high',
+      'probability_sum',
+      'top_shap_factors',
+    ];
+
+    const explanationMap = new Map(
+      result.explanations.map((item) => [
+        `${item.village_id}_${item.week_start}`,
+        item.top_factors,
+      ])
     );
+
+    const rows = result.predictions.map((prediction) => {
+      const factors =
+        explanationMap.get(
+          `${prediction.village_id}_${prediction.week_start}`
+        ) ?? [];
+
+      return [
+        prediction.village_id,
+        prediction.week_start,
+        prediction.predicted_risk,
+        prediction.probability_low,
+        prediction.probability_medium,
+        prediction.probability_high,
+        prediction.probability_sum,
+        JSON.stringify(factors),
+      ];
+    });
+
+    const csv = [
+      headers.join(','),
+      ...rows.map((row) =>
+        row
+          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+          .join(',')
+      ),
+    ].join('\n');
+
+    const blob = new Blob([csv], {
+      type: 'text/csv;charset=utf-8;',
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = 'weekly_waterborne_risk_predictions.csv';
+    link.click();
+
+    URL.revokeObjectURL(url);
   };
+
+  const counts = result
+    ? {
+        low: result.predictions.filter(
+          (item) => item.predicted_risk === 'Low'
+        ).length,
+        medium: result.predictions.filter(
+          (item) => item.predicted_risk === 'Medium'
+        ).length,
+        high: result.predictions.filter(
+          (item) => item.predicted_risk === 'High'
+        ).length,
+      }
+    : null;
 
   return (
     <div className="space-y-6">
-      {/* Header actions */}
       <section className="rounded-lg border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900">
-              Batch CSV Upload (Historical &amp; Current Monthly Observations)
+              Weekly Village Risk Prediction
             </h2>
-            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">
-              Upload one or more historical monthly observations alongside current-month records so
-              the future FastAPI backend can generate lag and rolling-window ML features. Raw fields
-              only — engineered ML features are never uploaded manually.
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
+              Upload weekly village observations to generate risk
+              classifications, class probabilities and SHAP explanations
+              using the trained ML pipeline.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleLoadSampleInline}
-              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-            >
-              Load sample CSV
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadTemplate}
-              className="inline-flex items-center gap-1.5 rounded-md border border-teal-700 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900 hover:bg-teal-100 whitespace-nowrap"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Download CSV template</span>
-            </button>
-          </div>
+
+          <span className="rounded-md bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+            Synthetic research dataset
+          </span>
         </div>
 
-        {/* Drag & drop upload area */}
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
+          onDragOver={(event) => {
+            event.preventDefault();
             setDragging(true);
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
-          className={`mt-5 flex flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors ${
+          className={`mt-6 rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
             dragging
-              ? 'border-teal-700 bg-teal-50/70'
-              : 'border-slate-300 bg-slate-50/60 hover:border-slate-400'
+              ? 'border-teal-600 bg-teal-50'
+              : 'border-slate-300 bg-slate-50'
           }`}
         >
-          <Upload className="h-8 w-8 text-teal-700" aria-hidden="true" />
-          <p className="mt-3 text-sm font-medium text-slate-900">
-            Drag and drop your CSV file here, or select from your computer
+          <FileSpreadsheet className="mx-auto h-9 w-9 text-teal-700" />
+
+          <p className="mt-3 text-sm font-semibold text-slate-800">
+            Drag and drop your weekly CSV here
           </p>
+
           <p className="mt-1 text-xs text-slate-500">
-            Accepted format: .csv with the 20 raw village-month observation columns
+            Upload the 23-column weekly observation dataset.
           </p>
+
           <input
             ref={inputRef}
             type="file"
             accept=".csv,text/csv"
             className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleFile(file);
+            onChange={(event) => {
+              const selectedFile = event.target.files?.[0];
+              if (selectedFile) void handleFile(selectedFile);
             }}
           />
+
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="mt-4 rounded-md bg-white px-4 py-2 text-xs font-semibold text-slate-800 border border-slate-300 hover:bg-slate-50"
+            className="mt-4 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
           >
             Choose CSV file
           </button>
         </div>
 
         {error && (
-          <div
-            role="alert"
-            className="mt-4 flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
-          >
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="mt-4 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        {validating && (
-          <div className="mt-4 flex items-center gap-2 text-xs text-slate-600">
-            <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
-            <span>Validating CSV format and row values...</span>
-          </div>
-        )}
-      </section>
-
-      {/* Validation summary & preview */}
-      {validation && (
-        <section className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        {file && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 p-4">
             <div className="flex items-center gap-3">
-              <FileSpreadsheet className="h-6 w-6 text-teal-700 shrink-0" aria-hidden="true" />
+              <FileSpreadsheet className="h-7 w-7 text-teal-700" />
               <div>
-                <div className="text-sm font-semibold text-slate-900">{validation.filename}</div>
-                <div className="text-xs text-slate-500">
-                  {formatFileSize(validation.fileSizeBytes)} · {validation.totalRows} data row
-                  {validation.totalRows === 1 ? '' : 's'}
-                </div>
+                <p className="text-sm font-semibold text-slate-800">
+                  {file.name}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {formatFileSize(file.size)}
+                </p>
               </div>
             </div>
+
             <button
               type="button"
               onClick={handleClear}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Remove file</span>
+              <Trash2 className="h-3.5 w-3.5" />
+              Remove file
             </button>
           </div>
+        )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-              <div className="text-xs text-slate-500">Total rows</div>
-              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900">
-                {validation.totalRows}
-              </div>
-            </div>
-            <div className="rounded-md border border-emerald-200 bg-emerald-50/60 px-4 py-3">
-              <div className="text-xs text-emerald-800">Valid rows ready</div>
-              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-emerald-800">
-                {validation.validRows.length}
-              </div>
-            </div>
-            <div className="rounded-md border border-red-200 bg-red-50/60 px-4 py-3">
-              <div className="text-xs text-red-800">Invalid rows flagged</div>
-              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-red-800">
-                {validation.invalidRows.length}
-              </div>
-            </div>
-          </div>
+        <div className="mt-5 rounded-md bg-blue-50 p-4 text-xs leading-5 text-blue-900">
+          <p className="font-semibold">Important dataset requirements</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>Use weekly observations, not the old monthly template.</li>
+            <li>Include all 60 villages for each new observation week.</li>
+            <li>The observation week must be later than the historical data.</li>
+            <li>Use the same village IDs as the historical dataset.</li>
+          </ul>
+        </div>
 
-          {/* Row-level validation errors */}
-          {validation.missingHeaders.length > 0 && (
-            <div className="rounded-md border border-red-200 bg-red-50 p-4 text-xs text-red-900">
-              <div className="font-semibold">Missing required CSV columns:</div>
-              <p className="mt-1 font-mono">{validation.missingHeaders.join(', ')}</p>
-            </div>
-          )}
+        <div className="mt-5 flex justify-end border-t border-slate-100 pt-4">
+          <button
+            type="button"
+            disabled={!file || processing}
+            onClick={handleRunPrediction}
+            className="inline-flex items-center gap-2 rounded-md bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {processing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Upload className="h-4 w-4" />
+            )}
+            {processing ? 'Generating predictions...' : 'Run Weekly Prediction'}
+          </button>
+        </div>
+      </section>
 
-          {validation.invalidRows.length > 0 && validation.missingHeaders.length === 0 && (
-            <div className="rounded-lg border border-red-200 bg-red-50/50 p-4">
-              <h3 className="text-xs font-semibold text-red-900">
-                Row-level validation errors ({validation.invalidRows.length} row
-                {validation.invalidRows.length === 1 ? '' : 's'})
-              </h3>
-              <ul className="mt-2 max-h-44 space-y-1.5 overflow-y-auto text-xs text-red-800">
-                {validation.invalidRows.map((inv) => (
-                  <li key={inv.rowNumber} className="leading-relaxed">
-                    <span className="font-mono font-semibold">Row {inv.rowNumber}:</span>{' '}
-                    {inv.errors.map((e) => `${e.field} (${e.message})`).join('; ')}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* First 5 preview rows */}
-          {validation.previewRows.length > 0 && (
-            <div>
-              <h3 className="mb-2 text-xs font-semibold text-slate-700">
-                Preview (first {validation.previewRows.length} rows)
-              </h3>
-              <div className="overflow-x-auto rounded-md border border-slate-200">
-                <table className="w-full min-w-[780px] border-collapse text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                    <tr>
-                      <th className="px-3 py-2 font-semibold">Village ID</th>
-                      <th className="px-3 py-2 font-semibold">Village name</th>
-                      <th className="px-3 py-2 font-semibold">District</th>
-                      <th className="px-3 py-2 font-semibold">Month</th>
-                      <th className="px-3 py-2 font-semibold">Source</th>
-                      <th className="px-3 py-2 font-semibold text-right">Turbidity</th>
-                      <th className="px-3 py-2 font-semibold text-right">Chlorine</th>
-                      <th className="px-3 py-2 font-semibold text-right">E. coli</th>
-                      <th className="px-3 py-2 font-semibold text-right">Cases</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {validation.previewRows.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-2 font-mono text-slate-700">{row.village_id}</td>
-                        <td className="px-3 py-2 font-medium text-slate-900">{row.village_name}</td>
-                        <td className="px-3 py-2 text-slate-600">{row.district}</td>
-                        <td className="px-3 py-2 font-mono text-slate-600">{row.observation_month}</td>
-                        <td className="px-3 py-2 text-slate-600">{row.water_source_type}</td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
-                          {row.turbidity_ntu}
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
-                          {row.residual_chlorine_mg_l}
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700">
-                          {row.ecoli_mpn}
-                        </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-900">
-                          {row.reported_cases_current_month}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* Submit batch button */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-            <span className="text-xs text-slate-500">
-              {validation.validRows.length > 0
-                ? 'Valid rows will be submitted as a batch mock prediction.'
-                : 'Fix validation errors before submitting.'}
-            </span>
-            <button
-              type="button"
-              disabled={processing || validation.validRows.length === 0}
-              onClick={handleRunBatch}
-              className="inline-flex items-center gap-2 rounded-md bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50 whitespace-nowrap"
-            >
-              {processing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              <span>
-                {processing
-                  ? 'Processing batch...'
-                  : `Run Batch Prediction (${validation.validRows.length} rows)`}
-              </span>
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* Batch Prediction Results */}
-      {batchResult && (
+      {result && counts && (
         <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-6 py-4">
             <div>
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />
-                <span>Batch Prediction Results (Mock Demo Output)</span>
+                <CheckCircle2 className="h-4 w-4 text-teal-700" />
+                Weekly ML Prediction Results
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                {batchResult.summary.high} high · {batchResult.summary.medium} medium ·{' '}
-                {batchResult.summary.low} low · {batchResult.summary.insufficientHistory}{' '}
-                insufficient history · {batchResult.alertsGenerated.length} mock alert
-                {batchResult.alertsGenerated.length === 1 ? '' : 's'} generated
+                {result.predictions.length} villages · {result.metadata.selected_model} · Week{' '}
+                {result.metadata.new_observation_start}
               </p>
             </div>
+
             <button
               type="button"
               onClick={handleDownloadResults}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Download results CSV</span>
+              <Download className="h-3.5 w-3.5" />
+              Download results CSV
             </button>
           </div>
 
+          <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-3">
+            <div className="rounded-md bg-emerald-50 p-4">
+              <p className="text-xs text-emerald-800">Low risk</p>
+              <p className="mt-1 text-2xl font-semibold text-emerald-900">
+                {counts.low}
+              </p>
+            </div>
+            <div className="rounded-md bg-amber-50 p-4">
+              <p className="text-xs text-amber-800">Medium risk</p>
+              <p className="mt-1 text-2xl font-semibold text-amber-900">
+                {counts.medium}
+              </p>
+            </div>
+            <div className="rounded-md bg-red-50 p-4">
+              <p className="text-xs text-red-800">High risk</p>
+              <p className="mt-1 text-2xl font-semibold text-red-900">
+                {counts.high}
+              </p>
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+            <table className="w-full min-w-[850px] border-collapse text-left text-xs">
+              <thead className="border-y border-slate-200 bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Village</th>
-                  <th className="px-4 py-3 font-semibold">District</th>
-                  <th className="px-4 py-3 font-semibold">Observation</th>
-                  <th className="px-4 py-3 font-semibold">Next month</th>
+                  <th className="px-4 py-3 font-semibold">Village ID</th>
+                  <th className="px-4 py-3 font-semibold">Week</th>
                   <th className="px-4 py-3 font-semibold">Predicted risk</th>
-                  <th className="px-4 py-3 font-semibold text-right">Predicted cases</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 text-right font-semibold">Low probability</th>
+                  <th className="px-4 py-3 text-right font-semibold">Medium probability</th>
+                  <th className="px-4 py-3 text-right font-semibold">High probability</th>
+                  <th className="px-4 py-3 text-right font-semibold">SHAP factors</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {batchResult.results.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">{r.villageName}</div>
-                      <div className="font-mono text-[11px] text-slate-500">{r.villageId}</div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">{r.district}</td>
-                    <td className="px-4 py-3 font-mono text-slate-600">
-                      {formatMonthLabel(r.observationMonth)}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-slate-600">
-                      {formatMonthLabel(r.forecastMonth)}
-                    </td>
-                    <td className="px-4 py-3">
-                      {r.predictedRisk ? (
-                        <RiskIndicator risk={r.predictedRisk} showSuffix={false} />
-                      ) : (
-                        <span className="text-amber-800 font-medium">Not generated</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-900">
-                      {r.predictedCasesNextMonth ?? '—'}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">
-                      {r.predictionStatus === 'insufficient_history' ? (
-                        <span className="font-medium text-amber-800">
-                          Insufficient historical data
+                {result.predictions.map((prediction) => {
+                  const explanation = result.explanations.find(
+                    (item) =>
+                      item.village_id === prediction.village_id &&
+                      item.week_start === prediction.week_start
+                  );
+
+                  const riskStyle =
+                    prediction.predicted_risk === 'High'
+                      ? 'bg-red-100 text-red-800'
+                      : prediction.predicted_risk === 'Medium'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-800';
+
+                  return (
+                    <tr key={`${prediction.village_id}-${prediction.week_start}`}>
+                      <td className="px-4 py-3 font-mono font-medium text-slate-800">
+                        {prediction.village_id}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-600">
+                        {prediction.week_start}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`rounded-full px-2.5 py-1 font-semibold ${riskStyle}`}>
+                          {prediction.predicted_risk}
                         </span>
-                      ) : (
-                        <span>Completed (mock)</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono">
+                        {(prediction.probability_low * 100).toFixed(2)}%
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono">
+                        {(prediction.probability_medium * 100).toFixed(2)}%
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono">
+                        {(prediction.probability_high * 100).toFixed(2)}%
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {explanation ? (
+                          <details className="text-left">
+                            <summary className="cursor-pointer font-semibold text-teal-800">
+                              View factors
+                            </summary>
+                            <div className="mt-2 min-w-64 space-y-2">
+                              {explanation.top_factors.map((factor, index) => (
+                                <div
+                                  key={`${factor.feature}-${index}`}
+                                  className="rounded bg-slate-50 p-2"
+                                >
+                                  <p className="font-medium text-slate-800">
+                                    {factor.feature}
+                                  </p>
+                                  <p className="mt-1 text-slate-500">
+                                    SHAP: {factor.shap_value.toFixed(4)} ·{' '}
+                                    {factor.direction.replace(/_/g, ' ')}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </details>
+                        ) : (
+                          <span className="text-slate-400">Unavailable</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+          </div>
+
+          <div className="border-t border-slate-200 bg-slate-50 p-5">
+            <p className="text-xs font-semibold text-slate-800">
+              Model and dataset information
+            </p>
+            <div className="mt-2 grid grid-cols-1 gap-2 text-xs text-slate-600 sm:grid-cols-2">
+              <p>Model: {result.metadata.selected_model}</p>
+              <p>Schema version: {result.metadata.schema_version}</p>
+              <p>Historical rows: {result.metadata.history_rows}</p>
+              <p>New observation rows: {result.metadata.new_observation_rows}</p>
+              <p>Raw features: {result.metadata.raw_feature_count}</p>
+              <p>Transformed features: {result.metadata.transformed_feature_count}</p>
+            </div>
+            <p className="mt-3 text-xs leading-5 text-amber-800">
+              {result.metadata.warning}
+            </p>
           </div>
         </section>
       )}

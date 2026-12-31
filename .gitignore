@@ -6,3 +6,12 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Python backend
+.venv/
+__pycache__/
+*.py[cod]
+ml_backend/test_outputs/
+
+# Temporary review files
+frontend_review*.txt

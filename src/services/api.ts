@@ -168,3 +168,68 @@ export const authServiceConfig = {
 };
 
 export const apiService = API_CONFIG.useMockApi ? mockApiService : fastApiService;
+export interface WeeklyPredictionResponse {
+  status: string;
+  message: string;
+  predictions: {
+    village_id: string;
+    week_start: string;
+    predicted_risk: 'Low' | 'Medium' | 'High';
+    probability_low: number;
+    probability_medium: number;
+    probability_high: number;
+    probability_sum: number;
+  }[];
+  explanations: {
+    village_id: string;
+    week_start: string;
+    predicted_risk: string;
+    explained_class: string;
+    top_factors: {
+      feature: string;
+      shap_value: number;
+      direction: string;
+    }[];
+  }[];
+  metadata: {
+    selected_model: string;
+    schema_version: string;
+    history_latest_week: string;
+    new_observation_start: string;
+    new_observation_end: string;
+    history_rows: number;
+    new_observation_rows: number;
+    prediction_rows: number;
+    raw_feature_count: number;
+    transformed_feature_count: number;
+    class_names: string[];
+    training_data_note: string;
+    warning: string;
+  };
+}
+
+export async function predictWeeklyCsv(
+  file: File
+): Promise<WeeklyPredictionResponse> {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await fetch(
+    `${API_CONFIG.baseUrl}/predict`,
+    {
+      method: 'POST',
+      body: formData,
+    }
+  );
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    throw new Error(
+      error?.detail?.message ||
+      error?.detail ||
+      'Weekly prediction request failed.'
+    );
+  }
+
+  return response.json();
+}

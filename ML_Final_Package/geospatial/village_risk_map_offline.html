@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html>
+<head>
+    
+    <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.2/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/bootstrap/3.0.0/css/bootstrap-glyphicons.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.2.0/css/all.min.css"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Leaflet.awesome-markers/2.0.2/leaflet.awesome-markers.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/python-visualization/folium/folium/templates/leaflet.awesome.rotate.min.css"/>
+    
+            <meta name="viewport" content="width=device-width,
+                initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+            <style>
+                #map_69b865db7fb5b16e118e27ffa7c8282e {
+                    position: relative;
+                    width: 100.0%;
+                    height: 100.0%;
+                    left: 0.0%;
+                    top: 0.0%;
+                }
+                .leaflet-container { font-size: 1rem; }
+            </style>
+
+            <style>html, body {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                padding: 0;
+            }
+            </style>
+
+            <style>#map {
+                position:absolute;
+                top:0;
+                bottom:0;
+                right:0;
+                left:0;
+                }
+            </style>
+
+            <script>
+                L_NO_TOUCH = false;
+                L_DISABLE_3D = false;
+            </script>
+
+        
+</head>
+<body>
+    
+    
+            <div class="folium-map" id="map_69b865db7fb5b16e118e27ffa7c8282e" ></div>
+        
+</body>
+<script>
+    
+    
+            var map_69b865db7fb5b16e118e27ffa7c8282e = L.map(
+                "map_69b865db7fb5b16e118e27ffa7c8282e",
+                {
+                    center: [17.15904975, 78.06174216666665],
+                    crs: L.CRS.EPSG3857,
+                    ...{
+  "zoom": 8,
+  "zoomControl": true,
+  "preferCanvas": false,
+}
+
+                }
+            );
+
+            
+
+        
+    
+            var circle_marker_e08273585bcf8b715e53313178276ee9 = L.circleMarker(
+                [17.451352, 77.970542],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_b6d085d07badcb3f217f1c7ef3f4cb22 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_ede1ba6fca4449fced2addbc550e5b68 = $(`<div id="html_ede1ba6fca4449fced2addbc550e5b68" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_001<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_b6d085d07badcb3f217f1c7ef3f4cb22.setContent(html_ede1ba6fca4449fced2addbc550e5b68);
+            
+        
+
+        circle_marker_e08273585bcf8b715e53313178276ee9.bindPopup(popup_b6d085d07badcb3f217f1c7ef3f4cb22)
+        ;
+
+        
+    
+    
+            var circle_marker_1191a6164d4bbd8367d7aae25741b56f = L.circleMarker(
+                [16.718143, 77.549924],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_3f9e21a1bbdc4d2b7a0bcf9fc348a238 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_ee296cbdf43fe62d0cbe0a97d8bccfa8 = $(`<div id="html_ee296cbdf43fe62d0cbe0a97d8bccfa8" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_002<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_3f9e21a1bbdc4d2b7a0bcf9fc348a238.setContent(html_ee296cbdf43fe62d0cbe0a97d8bccfa8);
+            
+        
+
+        circle_marker_1191a6164d4bbd8367d7aae25741b56f.bindPopup(popup_3f9e21a1bbdc4d2b7a0bcf9fc348a238)
+        ;
+
+        
+    
+    
+            var circle_marker_28fa3169c466c969be74fba1ecade895 = L.circleMarker(
+                [17.388285, 78.387981],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_231c9342437df83f66a493cbd1980e58 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_1c829e55a8525be26fd1cafb1ee8f198 = $(`<div id="html_1c829e55a8525be26fd1cafb1ee8f198" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_003<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_231c9342437df83f66a493cbd1980e58.setContent(html_1c829e55a8525be26fd1cafb1ee8f198);
+            
+        
+
+        circle_marker_28fa3169c466c969be74fba1ecade895.bindPopup(popup_231c9342437df83f66a493cbd1980e58)
+        ;
+
+        
+    
+    
+            var circle_marker_b71d0070f324dc73f9c3297507469aab = L.circleMarker(
+                [16.809974, 78.190791],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_ded53c93965db15a7881ed28d8b198e4 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_4243db54482d693f9d96d842e9560ae5 = $(`<div id="html_4243db54482d693f9d96d842e9560ae5" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_004<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_ded53c93965db15a7881ed28d8b198e4.setContent(html_4243db54482d693f9d96d842e9560ae5);
+            
+        
+
+        circle_marker_b71d0070f324dc73f9c3297507469aab.bindPopup(popup_ded53c93965db15a7881ed28d8b198e4)
+        ;
+
+        
+    
+    
+            var circle_marker_b3e81397f727bacc184b854b26e2cdd6 = L.circleMarker(
+                [16.839964, 78.261806],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_2e1a8f83abc5108c2867c15b51436266 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_bc0963a2cad496e48daf9d6375298d85 = $(`<div id="html_bc0963a2cad496e48daf9d6375298d85" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_005<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_2e1a8f83abc5108c2867c15b51436266.setContent(html_bc0963a2cad496e48daf9d6375298d85);
+            
+        
+
+        circle_marker_b3e81397f727bacc184b854b26e2cdd6.bindPopup(popup_2e1a8f83abc5108c2867c15b51436266)
+        ;
+
+        
+    
+    
+            var circle_marker_f7e95c95d6d7af1652ce7498947a15e8 = L.circleMarker(
+                [17.080529, 78.644896],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_09146e71e69dd43405174cffaec88182 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_a8c38f7383715cc1b5ee67de351b8cbe = $(`<div id="html_a8c38f7383715cc1b5ee67de351b8cbe" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_006<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_09146e71e69dd43405174cffaec88182.setContent(html_a8c38f7383715cc1b5ee67de351b8cbe);
+            
+        
+
+        circle_marker_f7e95c95d6d7af1652ce7498947a15e8.bindPopup(popup_09146e71e69dd43405174cffaec88182)
+        ;
+
+        
+    
+    
+            var circle_marker_4396fa297037eb770bea26dad9e82ab9 = L.circleMarker(
+                [16.843278, 78.288],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_02a9f0de61cfbc8a1a61ac2d67da7385 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_1f1ecea0220012a0236aad61fa151300 = $(`<div id="html_1f1ecea0220012a0236aad61fa151300" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_007<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_02a9f0de61cfbc8a1a61ac2d67da7385.setContent(html_1f1ecea0220012a0236aad61fa151300);
+            
+        
+
+        circle_marker_4396fa297037eb770bea26dad9e82ab9.bindPopup(popup_02a9f0de61cfbc8a1a61ac2d67da7385)
+        ;
+
+        
+    
+    
+            var circle_marker_db15bc4a36f3dfcffe3a6951e3b4f9db = L.circleMarker(
+                [16.626007, 78.425082],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_69545ade40c4c6af314642e206a3013c = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_d7d4f34382ee797b31451dc6a576e8da = $(`<div id="html_d7d4f34382ee797b31451dc6a576e8da" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_008<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_69545ade40c4c6af314642e206a3013c.setContent(html_d7d4f34382ee797b31451dc6a576e8da);
+            
+        
+
+        circle_marker_db15bc4a36f3dfcffe3a6951e3b4f9db.bindPopup(popup_69545ade40c4c6af314642e206a3013c)
+        ;
+
+        
+    
+    
+            var circle_marker_defef725ef7e6045abe6ef409b9c9875 = L.circleMarker(
+                [17.298602, 78.430023],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_0781229bbe428e4e9e0b4b30b0893f23 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_e0b23648ef16616d51787ee3f26e9e42 = $(`<div id="html_e0b23648ef16616d51787ee3f26e9e42" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_009<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_0781229bbe428e4e9e0b4b30b0893f23.setContent(html_e0b23648ef16616d51787ee3f26e9e42);
+            
+        
+
+        circle_marker_defef725ef7e6045abe6ef409b9c9875.bindPopup(popup_0781229bbe428e4e9e0b4b30b0893f23)
+        ;
+
+        
+    
+    
+            var circle_marker_5bd585ae94df9630e526c12cf17e39e6 = L.circleMarker(
+                [17.376759, 77.618768],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_9177e19ad085347e4ddf44de1353851c = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_c44a10535fce8b28244a41dc91b084f9 = $(`<div id="html_c44a10535fce8b28244a41dc91b084f9" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_010<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_9177e19ad085347e4ddf44de1353851c.setContent(html_c44a10535fce8b28244a41dc91b084f9);
+            
+        
+
+        circle_marker_5bd585ae94df9630e526c12cf17e39e6.bindPopup(popup_9177e19ad085347e4ddf44de1353851c)
+        ;
+
+        
+    
+    
+            var circle_marker_f7d5f2108bb7ea304d9f53ecb9518bf7 = L.circleMarker(
+                [17.2066, 78.620229],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_0daea9a9b01861524d3c331625facc70 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_69fd6c3d7e4e99215f336ce188f92c2a = $(`<div id="html_69fd6c3d7e4e99215f336ce188f92c2a" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_011<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_0daea9a9b01861524d3c331625facc70.setContent(html_69fd6c3d7e4e99215f336ce188f92c2a);
+            
+        
+
+        circle_marker_f7d5f2108bb7ea304d9f53ecb9518bf7.bindPopup(popup_0daea9a9b01861524d3c331625facc70)
+        ;
+
+        
+    
+    
+            var circle_marker_406fa45eae5802d979cf3f13e8c96233 = L.circleMarker(
+                [17.345478, 77.84479],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_1e11b86d79d02076a4ec47db0161ada5 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_c730aa7d4c32c2db6dd7b0d2cd5e66e4 = $(`<div id="html_c730aa7d4c32c2db6dd7b0d2cd5e66e4" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_012<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_1e11b86d79d02076a4ec47db0161ada5.setContent(html_c730aa7d4c32c2db6dd7b0d2cd5e66e4);
+            
+        
+
+        circle_marker_406fa45eae5802d979cf3f13e8c96233.bindPopup(popup_1e11b86d79d02076a4ec47db0161ada5)
+        ;
+
+        
+    
+    
+            var circle_marker_565ae77ae0d5ea35a648d527151c8e70 = L.circleMarker(
+                [17.216569, 78.628329],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_620234f4d1a113d8cb2e6d4ec46db780 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_3ce44e9bb2941f932fd5403b95ea24be = $(`<div id="html_3ce44e9bb2941f932fd5403b95ea24be" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_013<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_620234f4d1a113d8cb2e6d4ec46db780.setContent(html_3ce44e9bb2941f932fd5403b95ea24be);
+            
+        
+
+        circle_marker_565ae77ae0d5ea35a648d527151c8e70.bindPopup(popup_620234f4d1a113d8cb2e6d4ec46db780)
+        ;
+
+        
+    
+    
+            var circle_marker_30b917992d5d414a4d581636018adc5f = L.circleMarker(
+                [16.610174, 78.208089],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_840dbb5834d4cb592354cca3fd488968 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_a53b92d2c1a642eef1961aae9a8bcea1 = $(`<div id="html_a53b92d2c1a642eef1961aae9a8bcea1" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_014<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_840dbb5834d4cb592354cca3fd488968.setContent(html_a53b92d2c1a642eef1961aae9a8bcea1);
+            
+        
+
+        circle_marker_30b917992d5d414a4d581636018adc5f.bindPopup(popup_840dbb5834d4cb592354cca3fd488968)
+        ;
+
+        
+    
+    
+            var circle_marker_72a4e690cc7070337d6d298418c63de5 = L.circleMarker(
+                [17.569762, 78.553943],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_94d7bff05f66fe9fbeb24427e17b3697 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_6acbeb9de6f6a94dca61c11def8bd529 = $(`<div id="html_6acbeb9de6f6a94dca61c11def8bd529" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_015<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_94d7bff05f66fe9fbeb24427e17b3697.setContent(html_6acbeb9de6f6a94dca61c11def8bd529);
+            
+        
+
+        circle_marker_72a4e690cc7070337d6d298418c63de5.bindPopup(popup_94d7bff05f66fe9fbeb24427e17b3697)
+        ;
+
+        
+    
+    
+            var circle_marker_ab7ebc13953cb20ea724ec9e764cecea = L.circleMarker(
+                [17.351518, 77.539451],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_6d9154afbcb9416878bf42515bf6f91e = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_dde901183dade8b9315f348075ce6bf6 = $(`<div id="html_dde901183dade8b9315f348075ce6bf6" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_016<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_6d9154afbcb9416878bf42515bf6f91e.setContent(html_dde901183dade8b9315f348075ce6bf6);
+            
+        
+
+        circle_marker_ab7ebc13953cb20ea724ec9e764cecea.bindPopup(popup_6d9154afbcb9416878bf42515bf6f91e)
+        ;
+
+        
+    
+    
+            var circle_marker_fa7e354617650b81159fffbe11f40eff = L.circleMarker(
+                [17.055818, 78.38381],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_3da224a2261bf1510df0c44cc48ed26a = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_b9b55725f406f246e5cd5f26a751d96f = $(`<div id="html_b9b55725f406f246e5cd5f26a751d96f" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_017<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_3da224a2261bf1510df0c44cc48ed26a.setContent(html_b9b55725f406f246e5cd5f26a751d96f);
+            
+        
+
+        circle_marker_fa7e354617650b81159fffbe11f40eff.bindPopup(popup_3da224a2261bf1510df0c44cc48ed26a)
+        ;
+
+        
+    
+    
+            var circle_marker_59990dc6dcf3da5b125b453cbd14ecee = L.circleMarker(
+                [17.041413, 78.395916],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_6363ed8f2727760468b7cde388ab4c99 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_229cd4d3dca990b452d9ec1380ca694a = $(`<div id="html_229cd4d3dca990b452d9ec1380ca694a" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_018<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_6363ed8f2727760468b7cde388ab4c99.setContent(html_229cd4d3dca990b452d9ec1380ca694a);
+            
+        
+
+        circle_marker_59990dc6dcf3da5b125b453cbd14ecee.bindPopup(popup_6363ed8f2727760468b7cde388ab4c99)
+        ;
+
+        
+    
+    
+            var circle_marker_45da449414c56d903bfad53d3e4e787c = L.circleMarker(
+                [16.975924, 78.228765],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_ad5941f8fcdecacdc5772165f62b3867 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_231c41a3b2da25c7642d43be9d758b23 = $(`<div id="html_231c41a3b2da25c7642d43be9d758b23" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_019<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_ad5941f8fcdecacdc5772165f62b3867.setContent(html_231c41a3b2da25c7642d43be9d758b23);
+            
+        
+
+        circle_marker_45da449414c56d903bfad53d3e4e787c.bindPopup(popup_ad5941f8fcdecacdc5772165f62b3867)
+        ;
+
+        
+    
+    
+            var circle_marker_667c7e9b9393a3de5843e2147a5affe6 = L.circleMarker(
+                [17.115451, 77.959642],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_fc4d3cbbca6f38f0bde22261844a8a3c = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_54cf73ff15a89011408efbfbd4c8519f = $(`<div id="html_54cf73ff15a89011408efbfbd4c8519f" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_020<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_fc4d3cbbca6f38f0bde22261844a8a3c.setContent(html_54cf73ff15a89011408efbfbd4c8519f);
+            
+        
+
+        circle_marker_667c7e9b9393a3de5843e2147a5affe6.bindPopup(popup_fc4d3cbbca6f38f0bde22261844a8a3c)
+        ;
+
+        
+    
+    
+            var circle_marker_c8ded733a0d53efe4f7b8a599adf606e = L.circleMarker(
+                [16.891279, 77.553569],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_164c9a0ca1f3d035c660d4ff9878f05d = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_d9d31de18570b41c55931efbb3073502 = $(`<div id="html_d9d31de18570b41c55931efbb3073502" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_021<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_164c9a0ca1f3d035c660d4ff9878f05d.setContent(html_d9d31de18570b41c55931efbb3073502);
+            
+        
+
+        circle_marker_c8ded733a0d53efe4f7b8a599adf606e.bindPopup(popup_164c9a0ca1f3d035c660d4ff9878f05d)
+        ;
+
+        
+    
+    
+            var circle_marker_120542f66f772b11bcb772d9c7b6f77c = L.circleMarker(
+                [17.348481, 78.670746],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_5e700d1ca3048c9eedada965139315f8 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_b892396aca3a62cabb3cfa7d7d4176a6 = $(`<div id="html_b892396aca3a62cabb3cfa7d7d4176a6" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_022<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_5e700d1ca3048c9eedada965139315f8.setContent(html_b892396aca3a62cabb3cfa7d7d4176a6);
+            
+        
+
+        circle_marker_120542f66f772b11bcb772d9c7b6f77c.bindPopup(popup_5e700d1ca3048c9eedada965139315f8)
+        ;
+
+        
+    
+    
+            var circle_marker_6d6866dc7b9a08c68d19df6da1e37da4 = L.circleMarker(
+                [17.531316, 78.563928],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_dc4e90feb251b065c0d86aa5143588af = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_8a89f00988306a559920bde0566a5ec6 = $(`<div id="html_8a89f00988306a559920bde0566a5ec6" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_023<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_dc4e90feb251b065c0d86aa5143588af.setContent(html_8a89f00988306a559920bde0566a5ec6);
+            
+        
+
+        circle_marker_6d6866dc7b9a08c68d19df6da1e37da4.bindPopup(popup_dc4e90feb251b065c0d86aa5143588af)
+        ;
+
+        
+    
+    
+            var circle_marker_68f10b6f6fb52c7f1cda5469c63b6cb1 = L.circleMarker(
+                [17.461352, 78.455894],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_d3aed653a780aea06671f56539c4befc = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_7e41f109edb0a18175bc416049161976 = $(`<div id="html_7e41f109edb0a18175bc416049161976" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_024<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_d3aed653a780aea06671f56539c4befc.setContent(html_7e41f109edb0a18175bc416049161976);
+            
+        
+
+        circle_marker_68f10b6f6fb52c7f1cda5469c63b6cb1.bindPopup(popup_d3aed653a780aea06671f56539c4befc)
+        ;
+
+        
+    
+    
+            var circle_marker_c80d73308155759fc99850c62c7841ba = L.circleMarker(
+                [17.439453, 78.054115],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_13d4e0e389804b2f6339ef271fb88132 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_7aed935477f12a3ff2cf8d0047f37c2f = $(`<div id="html_7aed935477f12a3ff2cf8d0047f37c2f" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_025<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_13d4e0e389804b2f6339ef271fb88132.setContent(html_7aed935477f12a3ff2cf8d0047f37c2f);
+            
+        
+
+        circle_marker_c80d73308155759fc99850c62c7841ba.bindPopup(popup_13d4e0e389804b2f6339ef271fb88132)
+        ;
+
+        
+    
+    
+            var circle_marker_b846844a7c9ca53dd58b5e004cf3d7d5 = L.circleMarker(
+                [17.528285, 77.438546],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_46051592fa8cd1b57cdc093cd336b9d3 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_92e07ee5dca1113d1b811b59c71e496f = $(`<div id="html_92e07ee5dca1113d1b811b59c71e496f" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_026<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_46051592fa8cd1b57cdc093cd336b9d3.setContent(html_92e07ee5dca1113d1b811b59c71e496f);
+            
+        
+
+        circle_marker_b846844a7c9ca53dd58b5e004cf3d7d5.bindPopup(popup_46051592fa8cd1b57cdc093cd336b9d3)
+        ;
+
+        
+    
+    
+            var circle_marker_5edaae5981a40024938a76cb45ef3437 = L.circleMarker(
+                [16.874601, 77.719355],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_62eac251a32900833821000aa76f49c2 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_5ffc24063ca43aa329e47c3603c01013 = $(`<div id="html_5ffc24063ca43aa329e47c3603c01013" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_027<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_62eac251a32900833821000aa76f49c2.setContent(html_5ffc24063ca43aa329e47c3603c01013);
+            
+        
+
+        circle_marker_5edaae5981a40024938a76cb45ef3437.bindPopup(popup_62eac251a32900833821000aa76f49c2)
+        ;
+
+        
+    
+    
+            var circle_marker_8aff52575023e3e78d39f41d38b1cdba = L.circleMarker(
+                [17.562944, 78.181292],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_fedccd23143343fbf80f675376cd9143 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_5de953ce014e864f007d99c361df4890 = $(`<div id="html_5de953ce014e864f007d99c361df4890" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_028<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_fedccd23143343fbf80f675376cd9143.setContent(html_5de953ce014e864f007d99c361df4890);
+            
+        
+
+        circle_marker_8aff52575023e3e78d39f41d38b1cdba.bindPopup(popup_fedccd23143343fbf80f675376cd9143)
+        ;
+
+        
+    
+    
+            var circle_marker_677ba0baba70b0ec87c58b7333d290c4 = L.circleMarker(
+                [16.683288, 78.423528],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_b2922a50d4710368bcdb91e716cd32f5 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_e6e483e655799d50139b60a6da6b18bf = $(`<div id="html_e6e483e655799d50139b60a6da6b18bf" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_029<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_b2922a50d4710368bcdb91e716cd32f5.setContent(html_e6e483e655799d50139b60a6da6b18bf);
+            
+        
+
+        circle_marker_677ba0baba70b0ec87c58b7333d290c4.bindPopup(popup_b2922a50d4710368bcdb91e716cd32f5)
+        ;
+
+        
+    
+    
+            var circle_marker_4599b117bbc63b60bb971f2d7c597f85 = L.circleMarker(
+                [16.783021, 77.795875],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_3d7db2bb3f96e91ae83cc38ff186a794 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_85445905780bec0225381f717edf7362 = $(`<div id="html_85445905780bec0225381f717edf7362" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_030<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_3d7db2bb3f96e91ae83cc38ff186a794.setContent(html_85445905780bec0225381f717edf7362);
+            
+        
+
+        circle_marker_4599b117bbc63b60bb971f2d7c597f85.bindPopup(popup_3d7db2bb3f96e91ae83cc38ff186a794)
+        ;
+
+        
+    
+    
+            var circle_marker_c0fc90d62ede3c76144c029a3b5e27b4 = L.circleMarker(
+                [16.695506, 77.97252],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_a2b38e36089afa35227bd55a1418f829 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_3cd803945ee278ca6355fe86c0e56ad1 = $(`<div id="html_3cd803945ee278ca6355fe86c0e56ad1" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_031<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_a2b38e36089afa35227bd55a1418f829.setContent(html_3cd803945ee278ca6355fe86c0e56ad1);
+            
+        
+
+        circle_marker_c0fc90d62ede3c76144c029a3b5e27b4.bindPopup(popup_a2b38e36089afa35227bd55a1418f829)
+        ;
+
+        
+    
+    
+            var circle_marker_1cc515d909302d5cbb56e18f107f91bf = L.circleMarker(
+                [16.95679, 77.437226],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_0dfe207dba4a4883c148c94db3eab18f = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_8e96eb95d8a6df21679e4eedef6a3e34 = $(`<div id="html_8e96eb95d8a6df21679e4eedef6a3e34" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_032<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_0dfe207dba4a4883c148c94db3eab18f.setContent(html_8e96eb95d8a6df21679e4eedef6a3e34);
+            
+        
+
+        circle_marker_1cc515d909302d5cbb56e18f107f91bf.bindPopup(popup_0dfe207dba4a4883c148c94db3eab18f)
+        ;
+
+        
+    
+    
+            var circle_marker_92722275a7458ea2e1e18e3fe1f6e577 = L.circleMarker(
+                [17.439202, 77.752218],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_5d72bcbb1860c0d0381b6c110c5fc2a1 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_23a630044895b031fa567077f72a0a01 = $(`<div id="html_23a630044895b031fa567077f72a0a01" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_033<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_5d72bcbb1860c0d0381b6c110c5fc2a1.setContent(html_23a630044895b031fa567077f72a0a01);
+            
+        
+
+        circle_marker_92722275a7458ea2e1e18e3fe1f6e577.bindPopup(popup_5d72bcbb1860c0d0381b6c110c5fc2a1)
+        ;
+
+        
+    
+    
+            var circle_marker_45a07a68945974dd2ccaba351b65a768 = L.circleMarker(
+                [17.026622, 77.501432],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_aa30d553ef2557e069888bf3f5e7e96b = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_9e17b53382dacb253d0634c631ca138f = $(`<div id="html_9e17b53382dacb253d0634c631ca138f" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_034<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_aa30d553ef2557e069888bf3f5e7e96b.setContent(html_9e17b53382dacb253d0634c631ca138f);
+            
+        
+
+        circle_marker_45a07a68945974dd2ccaba351b65a768.bindPopup(popup_aa30d553ef2557e069888bf3f5e7e96b)
+        ;
+
+        
+    
+    
+            var circle_marker_2c083aadfbe10bc645a4806b0d92e724 = L.circleMarker(
+                [17.049159, 78.228198],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_85d7c0f50d6a9fbe7e96fd446d4742b0 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_df684f73603a79c6b182babe4e300334 = $(`<div id="html_df684f73603a79c6b182babe4e300334" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_035<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_85d7c0f50d6a9fbe7e96fd446d4742b0.setContent(html_df684f73603a79c6b182babe4e300334);
+            
+        
+
+        circle_marker_2c083aadfbe10bc645a4806b0d92e724.bindPopup(popup_85d7c0f50d6a9fbe7e96fd446d4742b0)
+        ;
+
+        
+    
+    
+            var circle_marker_6a8ea21f90e77a33392d6c08c9886d73 = L.circleMarker(
+                [17.674422, 78.593331],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_f709693246596f4929d752beec2502bb = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_972751badfadca4b898a929b3cef183b = $(`<div id="html_972751badfadca4b898a929b3cef183b" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_036<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_f709693246596f4929d752beec2502bb.setContent(html_972751badfadca4b898a929b3cef183b);
+            
+        
+
+        circle_marker_6a8ea21f90e77a33392d6c08c9886d73.bindPopup(popup_f709693246596f4929d752beec2502bb)
+        ;
+
+        
+    
+    
+            var circle_marker_18ab7449766c29367d111dc13344d261 = L.circleMarker(
+                [16.777264, 77.986059],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_8152d9e49064b33c023e3c44627dc6d3 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_6c349ba42a7158e6f1b46d1d70840451 = $(`<div id="html_6c349ba42a7158e6f1b46d1d70840451" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_037<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_8152d9e49064b33c023e3c44627dc6d3.setContent(html_6c349ba42a7158e6f1b46d1d70840451);
+            
+        
+
+        circle_marker_18ab7449766c29367d111dc13344d261.bindPopup(popup_8152d9e49064b33c023e3c44627dc6d3)
+        ;
+
+        
+    
+    
+            var circle_marker_75ecf01a85664d0f8e7c60a55b6e7784 = L.circleMarker(
+                [17.301241, 78.682654],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_7f7645c410806df4f4acde3de1345d85 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_219e35c0e39ed6b6a999ed2a1ed3220a = $(`<div id="html_219e35c0e39ed6b6a999ed2a1ed3220a" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_038<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_7f7645c410806df4f4acde3de1345d85.setContent(html_219e35c0e39ed6b6a999ed2a1ed3220a);
+            
+        
+
+        circle_marker_75ecf01a85664d0f8e7c60a55b6e7784.bindPopup(popup_7f7645c410806df4f4acde3de1345d85)
+        ;
+
+        
+    
+    
+            var circle_marker_6b05b632123162add9bb2c379d048f42 = L.circleMarker(
+                [16.708455, 78.067375],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_bfaf3bc86394fc7bcd8ec530cb5992ee = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_316611b2963f3a04f3bcac1f57bad550 = $(`<div id="html_316611b2963f3a04f3bcac1f57bad550" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_039<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_bfaf3bc86394fc7bcd8ec530cb5992ee.setContent(html_316611b2963f3a04f3bcac1f57bad550);
+            
+        
+
+        circle_marker_6b05b632123162add9bb2c379d048f42.bindPopup(popup_bfaf3bc86394fc7bcd8ec530cb5992ee)
+        ;
+
+        
+    
+    
+            var circle_marker_39136b65f3110decba1d9eef505584e1 = L.circleMarker(
+                [16.85574, 77.492289],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_f925e24bb034ae662c9f547892ab29e5 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_cc179260de22dd45477e1078193b7d77 = $(`<div id="html_cc179260de22dd45477e1078193b7d77" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_040<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_f925e24bb034ae662c9f547892ab29e5.setContent(html_cc179260de22dd45477e1078193b7d77);
+            
+        
+
+        circle_marker_39136b65f3110decba1d9eef505584e1.bindPopup(popup_f925e24bb034ae662c9f547892ab29e5)
+        ;
+
+        
+    
+    
+            var circle_marker_9fcc80d730ade8e1d4fa4b06efd5654e = L.circleMarker(
+                [17.622258, 77.758265],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_6f9db6beae7892e2acc8384f969db641 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_7d25f6dfd416192c38e08bd682244746 = $(`<div id="html_7d25f6dfd416192c38e08bd682244746" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_041<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_6f9db6beae7892e2acc8384f969db641.setContent(html_7d25f6dfd416192c38e08bd682244746);
+            
+        
+
+        circle_marker_9fcc80d730ade8e1d4fa4b06efd5654e.bindPopup(popup_6f9db6beae7892e2acc8384f969db641)
+        ;
+
+        
+    
+    
+            var circle_marker_5a660ac454476bd43de95d115e2c26b1 = L.circleMarker(
+                [17.386407, 78.588014],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_b25191834925c3545a40793ec532cac6 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_ee51d897bea9cda3cae1d3e7b0231b5c = $(`<div id="html_ee51d897bea9cda3cae1d3e7b0231b5c" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_042<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_b25191834925c3545a40793ec532cac6.setContent(html_ee51d897bea9cda3cae1d3e7b0231b5c);
+            
+        
+
+        circle_marker_5a660ac454476bd43de95d115e2c26b1.bindPopup(popup_b25191834925c3545a40793ec532cac6)
+        ;
+
+        
+    
+    
+            var circle_marker_0a32046d51d3cca72547740a2dbbf090 = L.circleMarker(
+                [17.433925, 78.478975],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_74cb814d771ab664b98352c88be4e6be = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_6ecf189b139aafd9481483fafb2e8671 = $(`<div id="html_6ecf189b139aafd9481483fafb2e8671" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_043<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_74cb814d771ab664b98352c88be4e6be.setContent(html_6ecf189b139aafd9481483fafb2e8671);
+            
+        
+
+        circle_marker_0a32046d51d3cca72547740a2dbbf090.bindPopup(popup_74cb814d771ab664b98352c88be4e6be)
+        ;
+
+        
+    
+    
+            var circle_marker_437ab96dce1fb614e00c5c4f537f405e = L.circleMarker(
+                [17.666741, 77.449379],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_40f9ddc561a23c21383ed14e06ea2dd6 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_ddbef6281a9bd1aab595aa94f047a587 = $(`<div id="html_ddbef6281a9bd1aab595aa94f047a587" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_044<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_40f9ddc561a23c21383ed14e06ea2dd6.setContent(html_ddbef6281a9bd1aab595aa94f047a587);
+            
+        
+
+        circle_marker_437ab96dce1fb614e00c5c4f537f405e.bindPopup(popup_40f9ddc561a23c21383ed14e06ea2dd6)
+        ;
+
+        
+    
+    
+            var circle_marker_8e0d2d14bdf8a3487b673f8ef1677b0b = L.circleMarker(
+                [17.644983, 78.437456],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_48859f7b69a6ef0547e403ded4aa574c = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_044f9a3d0c9e07e9db1341ae67cd7a68 = $(`<div id="html_044f9a3d0c9e07e9db1341ae67cd7a68" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_045<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_48859f7b69a6ef0547e403ded4aa574c.setContent(html_044f9a3d0c9e07e9db1341ae67cd7a68);
+            
+        
+
+        circle_marker_8e0d2d14bdf8a3487b673f8ef1677b0b.bindPopup(popup_48859f7b69a6ef0547e403ded4aa574c)
+        ;
+
+        
+    
+    
+            var circle_marker_4e3303ae26fc3b83a34a080838889c2e = L.circleMarker(
+                [17.443551, 77.506491],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_2886e6c6f794a150b15192704059ed9e = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_92eafec90f0ca57baf50f30b70f317cc = $(`<div id="html_92eafec90f0ca57baf50f30b70f317cc" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_046<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_2886e6c6f794a150b15192704059ed9e.setContent(html_92eafec90f0ca57baf50f30b70f317cc);
+            
+        
+
+        circle_marker_4e3303ae26fc3b83a34a080838889c2e.bindPopup(popup_2886e6c6f794a150b15192704059ed9e)
+        ;
+
+        
+    
+    
+            var circle_marker_838bf3dd5d4c44fa482a4f76282fe2f9 = L.circleMarker(
+                [17.156383, 77.899366],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_3129d1d17ce6e872b452cc710bd6ee2c = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_8120ec9638f400b8011affe1fbcf3ec6 = $(`<div id="html_8120ec9638f400b8011affe1fbcf3ec6" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_047<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_3129d1d17ce6e872b452cc710bd6ee2c.setContent(html_8120ec9638f400b8011affe1fbcf3ec6);
+            
+        
+
+        circle_marker_838bf3dd5d4c44fa482a4f76282fe2f9.bindPopup(popup_3129d1d17ce6e872b452cc710bd6ee2c)
+        ;
+
+        
+    
+    
+            var circle_marker_1971ed56d60cba793294111168cce55f = L.circleMarker(
+                [16.88428, 77.574951],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_4ea49dd16333857e83585c6e3b461194 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_5c32ffcebce86f806041290e8afeae7c = $(`<div id="html_5c32ffcebce86f806041290e8afeae7c" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_048<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_4ea49dd16333857e83585c6e3b461194.setContent(html_5c32ffcebce86f806041290e8afeae7c);
+            
+        
+
+        circle_marker_1971ed56d60cba793294111168cce55f.bindPopup(popup_4ea49dd16333857e83585c6e3b461194)
+        ;
+
+        
+    
+    
+            var circle_marker_2fc685a87e9e868c61de7eccd759e99a = L.circleMarker(
+                [17.602676, 77.441331],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_a71ad245fe10a9cf0e3a56cee5cf0418 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_e48eef15e294b09f4ca8a59942980e05 = $(`<div id="html_e48eef15e294b09f4ca8a59942980e05" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_049<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_a71ad245fe10a9cf0e3a56cee5cf0418.setContent(html_e48eef15e294b09f4ca8a59942980e05);
+            
+        
+
+        circle_marker_2fc685a87e9e868c61de7eccd759e99a.bindPopup(popup_a71ad245fe10a9cf0e3a56cee5cf0418)
+        ;
+
+        
+    
+    
+            var circle_marker_4ce44324240ff933c942f05cf60c2140 = L.circleMarker(
+                [17.578683, 78.166717],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_853dc85fb9827685655d5a269478408d = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_310616c0b704dea6726bde4a4d74cdad = $(`<div id="html_310616c0b704dea6726bde4a4d74cdad" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_050<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_853dc85fb9827685655d5a269478408d.setContent(html_310616c0b704dea6726bde4a4d74cdad);
+            
+        
+
+        circle_marker_4ce44324240ff933c942f05cf60c2140.bindPopup(popup_853dc85fb9827685655d5a269478408d)
+        ;
+
+        
+    
+    
+            var circle_marker_34feb20429b04db5d4eb9dc97ecb5aae = L.circleMarker(
+                [16.889693, 77.431134],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_a80dedd7e5ba99dce8c53c7da00eb362 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_81a0647679bb598fdabf684f1d5d3556 = $(`<div id="html_81a0647679bb598fdabf684f1d5d3556" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_051<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_a80dedd7e5ba99dce8c53c7da00eb362.setContent(html_81a0647679bb598fdabf684f1d5d3556);
+            
+        
+
+        circle_marker_34feb20429b04db5d4eb9dc97ecb5aae.bindPopup(popup_a80dedd7e5ba99dce8c53c7da00eb362)
+        ;
+
+        
+    
+    
+            var circle_marker_11b625a765e249e3c08b195659a51c68 = L.circleMarker(
+                [17.626557, 78.02942],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_108d972bec9362be8fffe9fa9488544c = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_6ad406b470c83ed370b69011d02c1b4d = $(`<div id="html_6ad406b470c83ed370b69011d02c1b4d" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_052<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_108d972bec9362be8fffe9fa9488544c.setContent(html_6ad406b470c83ed370b69011d02c1b4d);
+            
+        
+
+        circle_marker_11b625a765e249e3c08b195659a51c68.bindPopup(popup_108d972bec9362be8fffe9fa9488544c)
+        ;
+
+        
+    
+    
+            var circle_marker_783f8c999ac65c5124d8984b039409af = L.circleMarker(
+                [16.798841, 78.527555],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_b1ca6f9f3bca2f90120d2c85c7689a80 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_2b344756b46ddb9c2e97f43a2f3c3388 = $(`<div id="html_2b344756b46ddb9c2e97f43a2f3c3388" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_053<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_b1ca6f9f3bca2f90120d2c85c7689a80.setContent(html_2b344756b46ddb9c2e97f43a2f3c3388);
+            
+        
+
+        circle_marker_783f8c999ac65c5124d8984b039409af.bindPopup(popup_b1ca6f9f3bca2f90120d2c85c7689a80)
+        ;
+
+        
+    
+    
+            var circle_marker_b748758cc2ac03919c09fb8f136e8bc8 = L.circleMarker(
+                [16.842272, 77.983325],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_5361ac32747a28cd786c2ad0d87eb91b = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_71302935fd0d95f1e75e0f8ee061a26c = $(`<div id="html_71302935fd0d95f1e75e0f8ee061a26c" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_054<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_5361ac32747a28cd786c2ad0d87eb91b.setContent(html_71302935fd0d95f1e75e0f8ee061a26c);
+            
+        
+
+        circle_marker_b748758cc2ac03919c09fb8f136e8bc8.bindPopup(popup_5361ac32747a28cd786c2ad0d87eb91b)
+        ;
+
+        
+    
+    
+            var circle_marker_4a8106b9cbd81c1912a1fd9d7aa5c165 = L.circleMarker(
+                [16.932085, 77.753607],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_1b44f0ab56aea8a387bb165faecf8fca = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_4c3f599b1e8614da15c0de2a7e7de2b4 = $(`<div id="html_4c3f599b1e8614da15c0de2a7e7de2b4" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_055<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_1b44f0ab56aea8a387bb165faecf8fca.setContent(html_4c3f599b1e8614da15c0de2a7e7de2b4);
+            
+        
+
+        circle_marker_4a8106b9cbd81c1912a1fd9d7aa5c165.bindPopup(popup_1b44f0ab56aea8a387bb165faecf8fca)
+        ;
+
+        
+    
+    
+            var circle_marker_92dc16fa5d208258a50a9925744aeed8 = L.circleMarker(
+                [17.280026, 77.522446],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_dc054862a7a33ad1c58bb486925b1cf2 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_82c063b92f494f59be50f0e456f3c80e = $(`<div id="html_82c063b92f494f59be50f0e456f3c80e" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_056<br>     <b>District:</b> Medak<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_dc054862a7a33ad1c58bb486925b1cf2.setContent(html_82c063b92f494f59be50f0e456f3c80e);
+            
+        
+
+        circle_marker_92dc16fa5d208258a50a9925744aeed8.bindPopup(popup_dc054862a7a33ad1c58bb486925b1cf2)
+        ;
+
+        
+    
+    
+            var circle_marker_b531b0336112acbaa57d9945608f6a65 = L.circleMarker(
+                [16.629962, 78.619895],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_e2c39b0f70bbecb797a5df53f8df2bab = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_ab7ab6e18012360993e0e93da09ac1c5 = $(`<div id="html_ab7ab6e18012360993e0e93da09ac1c5" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_057<br>     <b>District:</b> Siddipet<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_e2c39b0f70bbecb797a5df53f8df2bab.setContent(html_ab7ab6e18012360993e0e93da09ac1c5);
+            
+        
+
+        circle_marker_b531b0336112acbaa57d9945608f6a65.bindPopup(popup_e2c39b0f70bbecb797a5df53f8df2bab)
+        ;
+
+        
+    
+    
+            var circle_marker_ca1143b5ed8a1d835f49a777e5a8d07f = L.circleMarker(
+                [17.200448, 77.76403],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_a6f794ca03063d0e4998fa9213aa942e = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_4b2e1c25bfdcee5086a1bba757f6b833 = $(`<div id="html_4b2e1c25bfdcee5086a1bba757f6b833" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_058<br>     <b>District:</b> Kamareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_a6f794ca03063d0e4998fa9213aa942e.setContent(html_4b2e1c25bfdcee5086a1bba757f6b833);
+            
+        
+
+        circle_marker_ca1143b5ed8a1d835f49a777e5a8d07f.bindPopup(popup_a6f794ca03063d0e4998fa9213aa942e)
+        ;
+
+        
+    
+    
+            var circle_marker_97571c6b816a33ab85f18d87ec4f8bb3 = L.circleMarker(
+                [16.899163, 77.631603],
+                {"bubblingMouseEvents": true, "color": "green", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "green", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_17c2b823f1e0f561e12c2fdc0036b1ee = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_6abcad0fa1a4a56d123f6086b61c989b = $(`<div id="html_6abcad0fa1a4a56d123f6086b61c989b" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_059<br>     <b>District:</b> Sangareddy<br>     <b>Predicted Risk:</b> Low     </div>`)[0];
+                popup_17c2b823f1e0f561e12c2fdc0036b1ee.setContent(html_6abcad0fa1a4a56d123f6086b61c989b);
+            
+        
+
+        circle_marker_97571c6b816a33ab85f18d87ec4f8bb3.bindPopup(popup_17c2b823f1e0f561e12c2fdc0036b1ee)
+        ;
+
+        
+    
+    
+            var circle_marker_cc3bc915f3595b856c531b0abe46b136 = L.circleMarker(
+                [17.51403, 78.439643],
+                {"bubblingMouseEvents": true, "color": "orange", "dashArray": null, "dashOffset": null, "fill": true, "fillColor": "orange", "fillOpacity": 0.85, "fillRule": "evenodd", "lineCap": "round", "lineJoin": "round", "opacity": 1.0, "radius": 7, "stroke": true, "weight": 3}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+        
+    
+        var popup_ceaf44f9845481e62e417fac7df7f065 = L.popup({
+  "maxWidth": 300,
+});
+
+        
+            
+                var html_23df0f9fc7fd57de0b44c909693e05c6 = $(`<div id="html_23df0f9fc7fd57de0b44c909693e05c6" style="width: 100.0%; height: 100.0%;">     <b>Village:</b> VIL_060<br>     <b>District:</b> Nizamabad<br>     <b>Predicted Risk:</b> Medium     </div>`)[0];
+                popup_ceaf44f9845481e62e417fac7df7f065.setContent(html_23df0f9fc7fd57de0b44c909693e05c6);
+            
+        
+
+        circle_marker_cc3bc915f3595b856c531b0abe46b136.bindPopup(popup_ceaf44f9845481e62e417fac7df7f065)
+        ;
+
+        
+    
+    
+            var layer_control_a292b27cfc2c5c5ae1a09a355e203f70_layers = {
+                base_layers : {
+                },
+                overlays :  {
+                },
+            };
+            let layer_control_a292b27cfc2c5c5ae1a09a355e203f70 = L.control.layers(
+                layer_control_a292b27cfc2c5c5ae1a09a355e203f70_layers.base_layers,
+                layer_control_a292b27cfc2c5c5ae1a09a355e203f70_layers.overlays,
+                {
+  "position": "topright",
+  "collapsed": true,
+  "autoZIndex": true,
+}
+            ).addTo(map_69b865db7fb5b16e118e27ffa7c8282e);
+
+        
+</script>
+</html>

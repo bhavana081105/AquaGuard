@@ -1,0 +1,21 @@
+water_source_id,water_source_type,Low,Medium,High
+SRC_KAM_1,Open well,4,0,0
+SRC_KAM_2,Borewell,3,0,0
+SRC_KAM_3,Tanker,2,0,0
+SRC_KAM_4,Borewell,2,1,0
+SRC_MED_1,Piped supply,3,0,0
+SRC_MED_2,Piped supply,3,0,0
+SRC_MED_3,Borewell,2,0,0
+SRC_MED_4,Borewell,4,0,0
+SRC_NIZ_1,Borewell,2,1,0
+SRC_NIZ_2,Open well,2,3,0
+SRC_NIZ_3,Piped supply,3,0,0
+SRC_NIZ_4,Borewell,1,0,0
+SRC_SAN_1,Piped supply,0,2,0
+SRC_SAN_2,Borewell,2,0,0
+SRC_SAN_3,Borewell,5,1,0
+SRC_SAN_4,Borewell,2,0,0
+SRC_SID_1,Borewell,4,0,0
+SRC_SID_2,Open well,1,2,0
+SRC_SID_3,Piped supply,3,0,0
+SRC_SID_4,Borewell,2,0,0
