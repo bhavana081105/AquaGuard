@@ -1,600 +1,271 @@
-import { useState, type FormEvent } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { AlertCircle, CheckCircle2, RefreshCw, Save } from 'lucide-react';
 import {
-  OBSERVATION_MONTH,
-  TELANGANA_DISTRICTS,
-  WATER_SOURCE_TYPES,
-} from '../../data/syntheticData';
-import type { PredictionInput, WaterSourceType } from '../../types';
-import { validatePredictionInput } from '../../utils/csvValidation';
+  weeklyManualService,
+  type WeeklyBatchProgress,
+  type WeeklyManualEntryPayload,
+  type WeeklyVillage,
+} from '../../services/api';
 
-const DEFAULT_FORM: PredictionInput = {
-  villageId: 'TG-SYN-005',
-  villageName: 'Fictional_Village_005',
-  district: 'Khammam',
-  latitude: 17.2473,
-  longitude: 80.1514,
-  observationMonth: OBSERVATION_MONTH,
-  population: 4650,
-  waterSourceType: 'Surface Tank',
-  rainfallMm: 228,
-  temperatureC: 32.6,
-  humidityPct: 83,
-  sanitationCoveragePct: 42,
-  waterSupplyInterruptionHours: 28,
-  stagnantWaterSites: 12,
-  waterPh: 6.0,
-  turbidityNtu: 9.2,
-  tdsMgL: 780,
-  residualChlorineMgL: 0.05,
-  ecoliMpn: 22,
-  reportedCasesCurrentMonth: 29,
+const MEASUREMENTS = [
+  { key: 'rainfall_mm', label: 'Rainfall (mm/week)', step: '0.1' },
+  { key: 'temperature_c', label: 'Temperature (°C)', step: '0.1' },
+  { key: 'humidity_percent', label: 'Humidity (%)', step: '0.1' },
+  { key: 'sanitation_coverage_percent', label: 'Sanitation coverage (%)', step: '0.1' },
+  { key: 'water_supply_interruption_days', label: 'Water interruption (days/week)', step: '0.1' },
+  { key: 'stagnant_water_sites', label: 'Stagnant water sites (count)', step: '1' },
+  { key: 'turbidity_ntu', label: 'Turbidity (NTU)', step: '0.1' },
+  { key: 'e_coli_cfu_100ml', label: 'E. coli (CFU/100 mL)', step: '1' },
+  { key: 'residual_chlorine_mg_l', label: 'Residual chlorine (mg/L)', step: '0.001' },
+  { key: 'ph', label: 'pH', step: '0.01' },
+  { key: 'tds_mg_l', label: 'TDS (mg/L)', step: '0.1' },
+  { key: 'diarrhoea_cases_reported', label: 'Diarrhoea cases reported', step: '1' },
+  { key: 'fever_cases_reported', label: 'Fever cases reported', step: '1' },
+] as const;
+
+type MeasurementKey = (typeof MEASUREMENTS)[number]['key'];
+type MeasurementValues = Record<MeasurementKey, string>;
+
+const EMPTY_VALUES: MeasurementValues = {
+  rainfall_mm: '', temperature_c: '', humidity_percent: '',
+  sanitation_coverage_percent: '', water_supply_interruption_days: '',
+  stagnant_water_sites: '', turbidity_ntu: '', e_coli_cfu_100ml: '',
+  residual_chlorine_mg_l: '', ph: '', tds_mg_l: '',
+  diarrhoea_cases_reported: '', fever_cases_reported: '',
 };
 
-const LOW_RISK_SAMPLE: PredictionInput = {
-  villageId: 'TG-SYN-003',
-  villageName: 'Fictional_Village_003',
-  district: 'Adilabad',
-  latitude: 19.2186,
-  longitude: 78.6512,
-  observationMonth: OBSERVATION_MONTH,
-  population: 4120,
-  waterSourceType: 'Piped Supply',
-  rainfallMm: 62,
-  temperatureC: 29.5,
-  humidityPct: 58,
-  sanitationCoveragePct: 86,
-  waterSupplyInterruptionHours: 3,
-  stagnantWaterSites: 1,
-  waterPh: 7.2,
-  turbidityNtu: 1.4,
-  tdsMgL: 310,
-  residualChlorineMgL: 0.52,
-  ecoliMpn: 0,
-  reportedCasesCurrentMonth: 3,
-};
-
-const NEW_VILLAGE_NO_HISTORY_SAMPLE: PredictionInput = {
-  villageId: 'TG-NEW-901',
-  villageName: 'Fictional_New_Village_901',
-  district: 'Warangal',
-  latitude: 17.9123,
-  longitude: 79.6451,
-  observationMonth: OBSERVATION_MONTH,
-  population: 2900,
-  waterSourceType: 'Borewell',
-  rainfallMm: 85,
-  temperatureC: 30.7,
-  humidityPct: 64,
-  sanitationCoveragePct: 65,
-  waterSupplyInterruptionHours: 8,
-  stagnantWaterSites: 3,
-  waterPh: 7.1,
-  turbidityNtu: 2.8,
-  tdsMgL: 440,
-  residualChlorineMgL: 0.31,
-  ecoliMpn: 2,
-  reportedCasesCurrentMonth: 6,
-};
-
-type FormErrors = Partial<Record<keyof PredictionInput, string>>;
-
-interface ManualEntryFormProps {
-  submitting: boolean;
-  apiError: string | null;
-  onSubmitObservation: (input: PredictionInput) => Promise<void>;
-  onResetResult: () => void;
+function currentMonday(): string {
+  const now = new Date();
+  const day = now.getDay();
+  now.setDate(now.getDate() - ((day + 6) % 7));
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-export function ManualEntryForm({
-  submitting,
-  apiError,
-  onSubmitObservation,
-  onResetResult,
-}: ManualEntryFormProps) {
-  const [form, setForm] = useState<PredictionInput>(DEFAULT_FORM);
-  const [errors, setErrors] = useState<FormErrors>({});
+function isMonday(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day).getDay() === 1;
+}
 
-  const updateField = <K extends keyof PredictionInput>(key: K, value: PredictionInput[K]) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-    if (errors[key]) {
-      setErrors((prev) => ({ ...prev, [key]: undefined }));
-    }
+export function ManualEntryForm() {
+  const [weekStart, setWeekStart] = useState(currentMonday);
+  const [villages, setVillages] = useState<WeeklyVillage[]>([]);
+  const [selectedVillageId, setSelectedVillageId] = useState('');
+  const [values, setValues] = useState<MeasurementValues>(EMPTY_VALUES);
+  const [floodFlag, setFloodFlag] = useState('0');
+  const [progress, setProgress] = useState<WeeklyBatchProgress | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const selectedVillage = useMemo(
+    () => villages.find((village) => village.village_id === selectedVillageId) ?? null,
+    [villages, selectedVillageId]
+  );
+  const missingIds = useMemo(
+    () => new Set(progress?.missing_village_ids ?? villages.map((village) => village.village_id)),
+    [progress, villages]
+  );
+  const alreadySaved = Boolean(selectedVillageId && !missingIds.has(selectedVillageId));
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    Promise.all([weeklyManualService.getVillages(), weeklyManualService.getProgress(weekStart)])
+      .then(([villageResult, batchProgress]) => {
+        if (!active) return;
+        setVillages(villageResult.villages);
+        setProgress(batchProgress);
+        setSelectedVillageId((current) => {
+          if (current && villageResult.villages.some((v) => v.village_id === current) &&
+              batchProgress.missing_village_ids.includes(current)) return current;
+          return batchProgress.missing_village_ids[0] ?? villageResult.villages[0]?.village_id ?? '';
+        });
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : 'Unable to load weekly villages.');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [weekStart]);
+
+  const refreshProgress = async () => {
+    const latest = await weeklyManualService.getProgress(weekStart);
+    setProgress(latest);
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const validationErrors = validatePredictionInput(form);
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
+  const handleSave = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (!isMonday(weekStart)) {
+      setError('Choose a Monday as the week start date.');
       return;
     }
-    setErrors({});
-    await onSubmitObservation(form);
+    if (!selectedVillage) {
+      setError('Select a registered village.');
+      return;
+    }
+    if (alreadySaved) {
+      setError('This village already has an entry for the selected week.');
+      return;
+    }
+
+    const payload = Object.fromEntries(
+      MEASUREMENTS.map(({ key }) => [key, values[key].trim() === '' ? null : Number(values[key])])
+    ) as Pick<WeeklyManualEntryPayload, MeasurementKey>;
+    const invalidField = MEASUREMENTS.find(({ key }) =>
+      values[key].trim() !== '' && !Number.isFinite(Number(values[key]))
+    );
+    if (invalidField) {
+      setError(`Enter a valid number for ${invalidField.label.toLowerCase()}.`);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const result = await weeklyManualService.saveEntry({
+        week_start: weekStart,
+        village_id: selectedVillage.village_id,
+        flood_flag: Number(floodFlag),
+        ...payload,
+      });
+      setProgress(result);
+      setNotice(`Saved ${selectedVillage.village_id}. ${result.completed_villages} of 60 villages are complete. No prediction has been run.`);
+      setValues(EMPTY_VALUES);
+      setFloodFlag('0');
+      setSelectedVillageId(result.missing_village_ids[0] ?? selectedVillage.village_id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save this weekly observation.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleReset = () => {
-    setForm(DEFAULT_FORM);
-    setErrors({});
-    onResetResult();
-  };
-
-  const inputClass = (field: keyof PredictionInput) =>
-    `mt-1 w-full rounded-md border px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 ${
-      errors[field]
-        ? 'border-red-400 focus:border-red-600 focus:ring-red-600/15'
-        : 'border-slate-300 focus:border-teal-700 focus:ring-teal-700/20'
-    }`;
-
-  const Req = () => (
-    <span className="ml-0.5 text-red-600" aria-hidden="true">
-      *
-    </span>
-  );
+  const completed = progress?.completed_villages ?? 0;
+  const percent = Math.round((completed / 60) * 100);
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-6 rounded-lg border border-slate-200 bg-white p-6"
-      noValidate
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-        <div className="text-xs text-slate-500">
-          Submit one complete monthly observation. Engineered ML features (38 total) are reserved
-          for the external FastAPI backend.
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+      <section className="space-y-5 rounded-lg border border-slate-200 bg-white p-6 xl:col-span-8">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-slate-900">Weekly village observation</h2>
+            <p className="mt-1 text-xs text-slate-500">Enter weekly measurements. Registered village details are read-only.</p>
+          </div>
+          <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Synthetic research data</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setForm(LOW_RISK_SAMPLE);
-              setErrors({});
-            }}
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Low-risk sample
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setForm(DEFAULT_FORM);
-              setErrors({});
-            }}
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-          >
-            High-risk sample
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setForm(NEW_VILLAGE_NO_HISTORY_SAMPLE);
-              setErrors({});
-            }}
-            className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 font-medium text-amber-900 hover:bg-amber-100"
-          >
-            No-history village
-          </button>
-        </div>
-      </div>
 
-      {/* 1. Village Information */}
-      <section>
-        <h2 className="font-display text-sm font-semibold text-slate-900">Village Information</h2>
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <label htmlFor="m-villageId" className="block text-xs font-medium text-slate-700">
-              Village ID
-              <Req />
-            </label>
-            <input
-              id="m-villageId"
-              type="text"
-              required
-              value={form.villageId}
-              onChange={(e) => updateField('villageId', e.target.value)}
-              className={`${inputClass('villageId')} font-mono`}
-            />
-            {errors.villageId && <p className="mt-1 text-xs text-red-700">{errors.villageId}</p>}
-          </div>
+        {error && <div role="alert" className="flex gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>}
+        {notice && <div role="status" className="flex gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4 shrink-0" />{notice}</div>}
 
-          <div>
-            <label htmlFor="m-villageName" className="block text-xs font-medium text-slate-700">
-              Village name
-              <Req />
-            </label>
-            <input
-              id="m-villageName"
-              type="text"
-              required
-              value={form.villageName}
-              onChange={(e) => updateField('villageName', e.target.value)}
-              className={inputClass('villageName')}
-            />
-            {errors.villageName && (
-              <p className="mt-1 text-xs text-red-700">{errors.villageName}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="m-district" className="block text-xs font-medium text-slate-700">
-              District
-              <Req />
-            </label>
-            <select
-              id="m-district"
-              value={form.district}
-              onChange={(e) => updateField('district', e.target.value)}
-              className={inputClass('district')}
-            >
-              {TELANGANA_DISTRICTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-            {errors.district && <p className="mt-1 text-xs text-red-700">{errors.district}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="m-latitude" className="block text-xs font-medium text-slate-700">
-              Latitude (°N)
-              <Req />
-            </label>
-            <input
-              id="m-latitude"
-              type="number"
-              step="0.0001"
-              value={form.latitude}
-              onChange={(e) => updateField('latitude', Number(e.target.value))}
-              className={`${inputClass('latitude')} font-mono tabular-nums`}
-            />
-            {errors.latitude && <p className="mt-1 text-xs text-red-700">{errors.latitude}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="m-longitude" className="block text-xs font-medium text-slate-700">
-              Longitude (°E)
-              <Req />
-            </label>
-            <input
-              id="m-longitude"
-              type="number"
-              step="0.0001"
-              value={form.longitude}
-              onChange={(e) => updateField('longitude', Number(e.target.value))}
-              className={`${inputClass('longitude')} font-mono tabular-nums`}
-            />
-            {errors.longitude && <p className="mt-1 text-xs text-red-700">{errors.longitude}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="m-month" className="block text-xs font-medium text-slate-700">
-              Observation month
-              <Req />
-            </label>
-            <input
-              id="m-month"
-              type="month"
-              value={form.observationMonth}
-              onChange={(e) => updateField('observationMonth', e.target.value)}
-              className={`${inputClass('observationMonth')} font-mono`}
-            />
-            {errors.observationMonth && (
-              <p className="mt-1 text-xs text-red-700">{errors.observationMonth}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="m-population" className="block text-xs font-medium text-slate-700">
-              Population (residents)
-              <Req />
-            </label>
-            <input
-              id="m-population"
-              type="number"
-              value={form.population}
-              onChange={(e) => updateField('population', Number(e.target.value))}
-              className={`${inputClass('population')} font-mono tabular-nums`}
-            />
-            {errors.population && <p className="mt-1 text-xs text-red-700">{errors.population}</p>}
-          </div>
-        </div>
-      </section>
-
-      <hr className="border-slate-200" />
-
-      {/* 2. Weather Information */}
-      <section>
-        <h2 className="font-display text-sm font-semibold text-slate-900">Weather Information</h2>
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor="m-rainfall" className="block text-xs font-medium text-slate-700">
-              Rainfall (mm/month)
-              <Req />
-            </label>
-            <input
-              id="m-rainfall"
-              type="number"
-              step="1"
-              value={form.rainfallMm}
-              onChange={(e) => updateField('rainfallMm', Number(e.target.value))}
-              className={`${inputClass('rainfallMm')} font-mono tabular-nums`}
-            />
-            {errors.rainfallMm && <p className="mt-1 text-xs text-red-700">{errors.rainfallMm}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="m-temperature" className="block text-xs font-medium text-slate-700">
-              Temperature (°C)
-              <Req />
-            </label>
-            <input
-              id="m-temperature"
-              type="number"
-              step="0.1"
-              value={form.temperatureC}
-              onChange={(e) => updateField('temperatureC', Number(e.target.value))}
-              className={`${inputClass('temperatureC')} font-mono tabular-nums`}
-            />
-            {errors.temperatureC && (
-              <p className="mt-1 text-xs text-red-700">{errors.temperatureC}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="m-humidity" className="block text-xs font-medium text-slate-700">
-              Humidity (%)
-              <Req />
-            </label>
-            <input
-              id="m-humidity"
-              type="number"
-              step="1"
-              value={form.humidityPct}
-              onChange={(e) => updateField('humidityPct', Number(e.target.value))}
-              className={`${inputClass('humidityPct')} font-mono tabular-nums`}
-            />
-            {errors.humidityPct && (
-              <p className="mt-1 text-xs text-red-700">{errors.humidityPct}</p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <hr className="border-slate-200" />
-
-      {/* 3. Water Quality Information */}
-      <section>
-        <h2 className="font-display text-sm font-semibold text-slate-900">
-          Water Quality Information
-        </h2>
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <label htmlFor="m-waterSource" className="block text-xs font-medium text-slate-700">
-              Water source type
-              <Req />
-            </label>
-            <select
-              id="m-waterSource"
-              value={form.waterSourceType}
-              onChange={(e) => updateField('waterSourceType', e.target.value as WaterSourceType)}
-              className={inputClass('waterSourceType')}
-            >
-              {WATER_SOURCE_TYPES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-            {errors.waterSourceType && (
-              <p className="mt-1 text-xs text-red-700">{errors.waterSourceType}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="m-ph" className="block text-xs font-medium text-slate-700">
-              pH (0–14)
-              <Req />
-            </label>
-            <input
-              id="m-ph"
-              type="number"
-              step="0.1"
-              value={form.waterPh}
-              onChange={(e) => updateField('waterPh', Number(e.target.value))}
-              className={`${inputClass('waterPh')} font-mono tabular-nums`}
-            />
-            {errors.waterPh && <p className="mt-1 text-xs text-red-700">{errors.waterPh}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="m-turbidity" className="block text-xs font-medium text-slate-700">
-              Turbidity (NTU)
-              <Req />
-            </label>
-            <input
-              id="m-turbidity"
-              type="number"
-              step="0.1"
-              value={form.turbidityNtu}
-              onChange={(e) => updateField('turbidityNtu', Number(e.target.value))}
-              className={`${inputClass('turbidityNtu')} font-mono tabular-nums`}
-            />
-            {errors.turbidityNtu && (
-              <p className="mt-1 text-xs text-red-700">{errors.turbidityNtu}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="m-tds" className="block text-xs font-medium text-slate-700">
-              Total dissolved solids (mg/L)
-              <Req />
-            </label>
-            <input
-              id="m-tds"
-              type="number"
-              step="1"
-              value={form.tdsMgL}
-              onChange={(e) => updateField('tdsMgL', Number(e.target.value))}
-              className={`${inputClass('tdsMgL')} font-mono tabular-nums`}
-            />
-            {errors.tdsMgL && <p className="mt-1 text-xs text-red-700">{errors.tdsMgL}</p>}
-          </div>
-
-          <div>
-            <label htmlFor="m-chlorine" className="block text-xs font-medium text-slate-700">
-              Residual chlorine (mg/L)
-              <Req />
-            </label>
-            <input
-              id="m-chlorine"
-              type="number"
-              step="0.01"
-              value={form.residualChlorineMgL}
-              onChange={(e) => updateField('residualChlorineMgL', Number(e.target.value))}
-              className={`${inputClass('residualChlorineMgL')} font-mono tabular-nums`}
-            />
-            {errors.residualChlorineMgL && (
-              <p className="mt-1 text-xs text-red-700">{errors.residualChlorineMgL}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="m-ecoli" className="block text-xs font-medium text-slate-700">
-              E. coli (MPN/100mL)
-              <Req />
-            </label>
-            <input
-              id="m-ecoli"
-              type="number"
-              step="1"
-              value={form.ecoliMpn}
-              onChange={(e) => updateField('ecoliMpn', Number(e.target.value))}
-              className={`${inputClass('ecoliMpn')} font-mono tabular-nums`}
-            />
-            {errors.ecoliMpn && <p className="mt-1 text-xs text-red-700">{errors.ecoliMpn}</p>}
-          </div>
-        </div>
-      </section>
-
-      <hr className="border-slate-200" />
-
-      {/* 4. Sanitation & Disease Surveillance */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="lg:col-span-8">
-          <h2 className="font-display text-sm font-semibold text-slate-900">
-            Sanitation Information
-          </h2>
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label htmlFor="m-sanitation" className="block text-xs font-medium text-slate-700">
-                Sanitation coverage (%)
-                <Req />
-              </label>
-              <input
-                id="m-sanitation"
-                type="number"
-                step="1"
-                value={form.sanitationCoveragePct}
-                onChange={(e) => updateField('sanitationCoveragePct', Number(e.target.value))}
-                className={`${inputClass('sanitationCoveragePct')} font-mono tabular-nums`}
-              />
-              {errors.sanitationCoveragePct && (
-                <p className="mt-1 text-xs text-red-700">{errors.sanitationCoveragePct}</p>
-              )}
+        {loading ? (
+          <div className="py-12 text-center text-sm text-slate-500">Loading registered villages and weekly progress…</div>
+        ) : (
+          <form onSubmit={handleSave} className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="weekly-start" className="block text-xs font-medium text-slate-700">Week starting (Monday)</label>
+                <input id="weekly-start" type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" required />
+                {weekStart && !isMonday(weekStart) && <p className="mt-1 text-xs text-red-600">Select a Monday.</p>}
+              </div>
+              <div>
+                <label htmlFor="weekly-village" className="block text-xs font-medium text-slate-700">Village to enter</label>
+                <select id="weekly-village" value={selectedVillageId} onChange={(e) => { setSelectedVillageId(e.target.value); setValues(EMPTY_VALUES); setNotice(null); }}
+                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" required>
+                  {villages.map((village) => <option key={village.village_id} value={village.village_id}>
+                    {village.village_id} — {village.village_name} ({village.district}){!missingIds.has(village.village_id) ? ' · Saved' : ''}
+                  </option>)}
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="m-interruption" className="block text-xs font-medium text-slate-700">
-                Water supply interruption (hrs/mo)
-                <Req />
-              </label>
-              <input
-                id="m-interruption"
-                type="number"
-                step="1"
-                value={form.waterSupplyInterruptionHours}
-                onChange={(e) =>
-                  updateField('waterSupplyInterruptionHours', Number(e.target.value))
-                }
-                className={`${inputClass('waterSupplyInterruptionHours')} font-mono tabular-nums`}
-              />
-              {errors.waterSupplyInterruptionHours && (
-                <p className="mt-1 text-xs text-red-700">{errors.waterSupplyInterruptionHours}</p>
-              )}
-            </div>
+            {selectedVillage && (
+              <div className="rounded-md border border-slate-200 bg-slate-50 p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Registered village details · read-only</h3>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                  <div><p className="text-slate-500">District</p><p className="mt-1 font-medium text-slate-900">{selectedVillage.district}</p></div>
+                  <div><p className="text-slate-500">Population</p><p className="mt-1 font-medium text-slate-900">{selectedVillage.population.toLocaleString()}</p></div>
+                  <div><p className="text-slate-500">Water source</p><p className="mt-1 font-medium text-slate-900">{selectedVillage.water_source_type}</p></div>
+                  <div><p className="text-slate-500">Water source ID</p><p className="mt-1 font-mono font-medium text-slate-900">{selectedVillage.water_source_id}</p></div>
+                  <div><p className="text-slate-500">Latitude</p><p className="mt-1 font-mono font-medium text-slate-900">{selectedVillage.latitude}</p></div>
+                  <div><p className="text-slate-500">Longitude</p><p className="mt-1 font-mono font-medium text-slate-900">{selectedVillage.longitude}</p></div>
+                </div>
+              </div>
+            )}
 
             <div>
-              <label htmlFor="m-stagnant" className="block text-xs font-medium text-slate-700">
-                Stagnant water sites (count)
-                <Req />
-              </label>
-              <input
-                id="m-stagnant"
-                type="number"
-                step="1"
-                value={form.stagnantWaterSites}
-                onChange={(e) => updateField('stagnantWaterSites', Number(e.target.value))}
-                className={`${inputClass('stagnantWaterSites')} font-mono tabular-nums`}
-              />
-              {errors.stagnantWaterSites && (
-                <p className="mt-1 text-xs text-red-700">{errors.stagnantWaterSites}</p>
-              )}
+              <h3 className="font-display text-sm font-semibold text-slate-900">Weekly measurements</h3>
+              <p className="mt-1 text-xs text-slate-500">Leave a measurement blank if it was not collected; the existing ML preprocessing pipeline handles missing numeric values.</p>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {MEASUREMENTS.map(({ key, label, step }) => (
+                  <div key={key}>
+                    <label htmlFor={key} className="block text-xs font-medium text-slate-700">{label}</label>
+                    <input id={key} type="number" min="0" step={step} value={values[key]}
+                      onChange={(e) => setValues((current) => ({ ...current, [key]: e.target.value }))}
+                      className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Not recorded" />
+                  </div>
+                ))}
+                <div>
+                  <label htmlFor="flood-flag" className="block text-xs font-medium text-slate-700">Flood observed this week? <span className="text-red-600">*</span></label>
+                  <select id="flood-flag" value={floodFlag} onChange={(e) => setFloodFlag(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+                    <option value="0">No (0)</option><option value="1">Yes (1)</option>
+                  </select>
+                </div>
+              </div>
             </div>
+
+            {alreadySaved && <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-800">An observation for this village and week is already saved. Choose another village.</p>}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
+              <button type="button" onClick={() => { setValues(EMPTY_VALUES); setFloodFlag('0'); setNotice(null); }}
+                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Clear measurements</button>
+              <button type="submit" disabled={saving || loading || alreadySaved || !selectedVillage || !isMonday(weekStart)}
+                className="inline-flex items-center gap-2 rounded-md bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50">
+                <Save className="h-4 w-4" />{saving ? 'Saving draft…' : 'Save weekly observation'}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+
+      <aside className="space-y-5 xl:col-span-4">
+        <section className="rounded-lg border border-slate-200 bg-white p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-sm font-semibold text-slate-900">Weekly batch progress</h2>
+            <button type="button" onClick={() => refreshProgress().catch((err: unknown) => setError(err instanceof Error ? err.message : 'Unable to refresh progress.'))}
+              className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Refresh batch progress"><RefreshCw className="h-4 w-4" /></button>
           </div>
+          <div className="mt-4 flex items-end justify-between">
+            <p className="text-3xl font-bold tabular-nums text-slate-900">{completed}<span className="text-base font-medium text-slate-400"> / 60</span></p>
+            <p className="text-xs font-semibold text-slate-600">{percent}% complete</p>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600 transition-all" style={{ width: `${percent}%` }} /></div>
+          <p className="mt-3 text-xs text-slate-500">{progress?.batch ? `Batch status: ${progress.batch.status}` : 'No draft batch exists for this week yet.'}</p>
+          <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+            ML prediction stays locked until all 60 supported villages have an observation. Saving entries only stores draft data.
+          </div>
+          {progress?.ready_for_prediction && <p className="mt-3 text-xs font-semibold text-emerald-700">All 60 entries are present. The batch is ready for the prediction step.</p>}
         </section>
 
-        <section className="lg:col-span-4">
-          <h2 className="font-display text-sm font-semibold text-slate-900">
-            Disease Surveillance
-          </h2>
-          <div className="mt-3">
-            <label htmlFor="m-cases" className="block text-xs font-medium text-slate-700">
-              Reported current-month cases
-              <Req />
-            </label>
-            <input
-              id="m-cases"
-              type="number"
-              step="1"
-              value={form.reportedCasesCurrentMonth}
-              onChange={(e) => updateField('reportedCasesCurrentMonth', Number(e.target.value))}
-              className={`${inputClass('reportedCasesCurrentMonth')} font-mono tabular-nums`}
-            />
-            {errors.reportedCasesCurrentMonth && (
-              <p className="mt-1 text-xs text-red-700">{errors.reportedCasesCurrentMonth}</p>
-            )}
+        <section className="rounded-lg border border-slate-200 bg-white p-5">
+          <h3 className="text-sm font-semibold text-slate-900">Village entry checklist</h3>
+          <div className="mt-3 max-h-80 space-y-1 overflow-y-auto">
+            {villages.map((village) => {
+              const saved = !missingIds.has(village.village_id);
+              return <div key={village.village_id} className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs">
+                <span className="truncate text-slate-700">{village.village_id} · {village.district}</span>
+                {saved ? <span className="shrink-0 font-medium text-emerald-700">Saved</span> : <span className="shrink-0 text-slate-400">Pending</span>}
+              </div>;
+            })}
+            {villages.length === 0 && <p className="text-xs text-slate-500">No registered villages are available.</p>}
           </div>
         </section>
-      </div>
-
-      {apiError && (
-        <div
-          role="alert"
-          className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
-        >
-          {apiError}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
-        <button
-          type="button"
-          onClick={handleReset}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Reset form</span>
-        </button>
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-md bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-60 whitespace-nowrap"
-        >
-          {submitting ? 'Submitting observation...' : 'Submit Observation & Predict'}
-        </button>
-      </div>
-    </form>
+      </aside>
+    </div>
   );
 }
