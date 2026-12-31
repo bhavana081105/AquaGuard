@@ -221,7 +221,7 @@ begin
     raise exception 'Observation scope must match the referenced village scope.';
   end if;
 
-  if extract(isoweek from new.week_start)::integer <> new.week_of_year then
+  if extract(week from new.week_start)::integer <> new.week_of_year then
     raise exception 'week_of_year must match the ISO week of week_start.';
   end if;
 
