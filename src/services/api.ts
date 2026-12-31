@@ -242,6 +242,17 @@ export const weeklyDashboardService = {
   },
 };
 
+
+export const weeklyPageService = {
+  getRecords: () => weeklyAuthenticatedRequest<{records: any[]; total: number; data_scope: string}>('/api/villages/records'),
+  getHistory: () => weeklyAuthenticatedRequest<{predictions: any[]; total: number; data_scope: string}>('/api/predictions/history'),
+  getAlerts: () => weeklyAuthenticatedRequest<{alerts: any[]; total: number; data_scope: string}>('/api/alerts'),
+  updateAlert: (id: string, status: AlertStatus) => weeklyAuthenticatedRequest<any>(`/api/alerts/${encodeURIComponent(id)}`, {method:'PATCH', body:JSON.stringify({status})}),
+  getForecastTrends: () => weeklyAuthenticatedRequest<import('../types').WeeklyDashboardStats>('/api/forecasts'),
+  getBatches: () => weeklyAuthenticatedRequest<{batches: any[]; total: number; data_scope: string}>('/api/uploads'),
+  getExplanations: (villageId?: string) => weeklyAuthenticatedRequest<{explanations: any[]; total: number; data_scope: string}>(`/api/explainability${villageId ? `?village_id=${encodeURIComponent(villageId)}` : ''}`),
+};
+
 export const weeklyManualService = {
   getVillages(): Promise<{ villages: WeeklyVillage[]; total_supported: number }> {
     return weeklyAuthenticatedRequest('/weekly/villages');
