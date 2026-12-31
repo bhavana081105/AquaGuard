@@ -581,6 +581,132 @@ def health():
 
 
 
+@app.get("/weekly/dashboard")
+def weekly_dashboard(profile: dict[str, Any] | None = Depends(get_authenticated_profile)):
+    """Return dashboard aggregates from processed weekly ML batches only."""
+    if profile is None:
+        raise HTTPException(status_code=401, detail="Sign in to view the weekly dashboard.")
+
+    _, admin = get_supabase_clients()
+    supported = get_supported_villages(admin)
+    scopes = set(profile.get("district_scopes") or [])
+    is_global = profile.get("role") == "Administrator" or "ALL" in scopes
+    visible_villages = supported if is_global else [
+        row for row in supported if row.get("district") in scopes
+    ]
+    visible_ids = {row["village_id"] for row in visible_villages}
+    visible_districts = {row["district"] for row in visible_villages}
+
+    batches = (
+        admin.table("weekly_batches")
+        .select("id, week_start, status")
+        .eq("status", "processed")
+        .eq("data_scope", "Synthetic sandbox")
+        .order("week_start", desc=True)
+        .limit(12)
+        .execute().data or []
+    )
+
+    trends = []
+    latest_predictions = []
+    latest_week = None
+    for batch in reversed(batches):
+        rows = (
+            admin.table("weekly_predictions")
+            .select("village_id, district, predicted_risk, probability_low, probability_medium, probability_high")
+            .eq("batch_id", batch["id"])
+            .eq("data_scope", "Synthetic sandbox")
+            .execute().data or []
+        )
+        rows = [row for row in rows if row.get("village_id") in visible_ids]
+        counts = {
+            "low": sum(1 for row in rows if row.get("predicted_risk") == "Low"),
+            "medium": sum(1 for row in rows if row.get("predicted_risk") == "Medium"),
+            "high": sum(1 for row in rows if row.get("predicted_risk") == "High"),
+        }
+        trends.append({
+            "week_start": batch["week_start"],
+            "label": batch["week_start"],
+            **counts,
+        })
+        if batch["id"] == batches[0]["id"] if batches else False:
+            latest_predictions = rows
+            latest_week = batch["week_start"]
+
+    latest_counts = {
+        "low": sum(1 for row in latest_predictions if row.get("predicted_risk") == "Low"),
+        "medium": sum(1 for row in latest_predictions if row.get("predicted_risk") == "Medium"),
+        "high": sum(1 for row in latest_predictions if row.get("predicted_risk") == "High"),
+    }
+    village_map = {row["village_id"]: row for row in visible_villages}
+    map_villages = []
+    for prediction in latest_predictions:
+        village = village_map.get(prediction["village_id"])
+        if not village:
+            continue
+        probabilities = {
+            "low": float(prediction.get("probability_low") or 0),
+            "medium": float(prediction.get("probability_medium") or 0),
+            "high": float(prediction.get("probability_high") or 0),
+        }
+        map_villages.append({
+            "village_id": prediction["village_id"],
+            "village_name": village["village_name"],
+            "district": village["district"],
+            "latitude": village["latitude"],
+            "longitude": village["longitude"],
+            "predicted_risk": prediction["predicted_risk"],
+            "probabilities": probabilities,
+            "prediction_confidence_pct": round(max(probabilities.values()) * 100, 2),
+        })
+
+    district_counts = {}
+    for village in visible_villages:
+        district_counts.setdefault(village["district"], {
+            "district": village["district"], "low": 0, "medium": 0, "high": 0,
+            "total_villages": 0,
+        })
+        district_counts[village["district"]]["total_villages"] += 1
+    for prediction in latest_predictions:
+        district = prediction.get("district")
+        if district in district_counts:
+            key = str(prediction.get("predicted_risk", "")).lower()
+            if key in ("low", "medium", "high"):
+                district_counts[district][key] += 1
+
+    alerts = (
+        admin.table("weekly_alerts")
+        .select("id, village_id, village_name, district, week_start, predicted_risk, trigger_summary, recommended_actions, status")
+        .eq("data_scope", "Synthetic sandbox")
+        .order("created_at", desc=True)
+        .limit(50)
+        .execute().data or []
+    )
+    recent_alerts = [{
+        "id": row["id"],
+        "village_id": row["village_id"],
+        "village_name": row["village_name"],
+        "district": row["district"],
+        "week_start": row["week_start"],
+        "predicted_risk": row["predicted_risk"],
+        "trigger_summary": row["trigger_summary"],
+        "recommended_actions": row.get("recommended_actions") or [],
+        "status": row["status"],
+    } for row in alerts if row.get("district") in visible_districts][:8]
+
+    return {
+        "data_scope": "Synthetic sandbox",
+        "latest_week": latest_week,
+        "total_villages": len(visible_villages),
+        "predicted_villages": len(latest_predictions),
+        "risk_counts": latest_counts,
+        "weekly_trends": trends,
+        "district_distribution": list(district_counts.values()),
+        "villages": map_villages,
+        "recent_alerts": recent_alerts,
+    }
+
+
 @app.get("/weekly/villages")
 def weekly_villages(profile: dict[str, Any] | None = Depends(get_authenticated_profile)):
     if profile is None:
