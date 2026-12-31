@@ -7,6 +7,21 @@
 
 begin;
 
+-- The weekly dataset has a water_source_id not present in the legacy village table.
+-- Extend the shared village metadata without removing existing source categories.
+alter table public.villages
+  add column if not exists water_source_id text;
+
+alter table public.villages
+  drop constraint if exists villages_water_source_type_check;
+
+alter table public.villages
+  add constraint villages_water_source_type_check
+  check (water_source_type in (
+    'Piped Supply', 'Borewell', 'Hand Pump', 'Open Well', 'Surface Tank',
+    'Open well', 'Piped supply', 'Tanker'
+  ));
+
 -- 1. One batch per week and data scope. Manual entries can be added gradually.
 create table if not exists public.weekly_batches (
   id uuid primary key default gen_random_uuid(),
