@@ -12,7 +12,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 import pandas as pd
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Body, Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from supabase import Client, create_client
 
@@ -1093,3 +1093,102 @@ async def predict(
         raise
     except Exception as error:
         raise HTTPException(status_code=500, detail=str(error))
+
+
+# Weekly API endpoints consumed by the application pages.
+def _weekly_visible_districts(profile: dict[str, Any]) -> set[str] | None:
+    scopes = set(profile.get("district_scopes") or [])
+    if profile.get("role") == "Administrator" or "ALL" in scopes:
+        return None
+    return scopes
+
+
+@app.get("/api/villages/records")
+def api_weekly_village_records(profile: dict[str, Any] = Depends(get_authenticated_profile)):
+    _, admin = get_supabase_clients()
+    scope = _weekly_visible_districts(profile)
+    villages = get_supported_villages(admin)
+    if scope is not None:
+        villages = [v for v in villages if v["district"] in scope]
+    observations = admin.table("weekly_observations").select("*").eq("data_scope", "Synthetic sandbox").order("week_start", desc=True).limit(1000).execute().data or []
+    if scope is not None:
+        observations = [o for o in observations if o.get("district") in scope]
+    predictions = admin.table("weekly_predictions").select("*").eq("data_scope", "Synthetic sandbox").order("generated_at", desc=True).limit(1000).execute().data or []
+    pred_by_obs = {p.get("weekly_observation_id"): p for p in predictions}
+    village_by_id = {v["village_id"]: v for v in villages}
+    return {"records": [
+        {"id": o["id"], "village_id": o["village_id"], "village_name": village_by_id.get(o["village_id"], {}).get("village_name", o["village_id"]),
+         "district": o["district"], "week_start": o["week_start"], "measurements": {k:o.get(k) for k in WEEKLY_COLUMNS[8:]},
+         "submission_source": o.get("submission_source"), "predicted_risk": pred_by_obs.get(o["id"], {}).get("predicted_risk"),
+         "probabilities": {"low":pred_by_obs.get(o["id"], {}).get("probability_low"), "medium":pred_by_obs.get(o["id"], {}).get("probability_medium"), "high":pred_by_obs.get(o["id"], {}).get("probability_high")}}
+        for o in observations
+    ], "total":len(observations), "data_scope":"Synthetic sandbox"}
+
+
+@app.get("/api/predictions/history")
+def api_weekly_prediction_history(profile: dict[str, Any] = Depends(get_authenticated_profile)):
+    _, admin = get_supabase_clients()
+    scope = _weekly_visible_districts(profile)
+    rows = admin.table("weekly_predictions").select("*").eq("data_scope", "Synthetic sandbox").order("generated_at", desc=True).limit(1000).execute().data or []
+    if scope is not None:
+        rows = [r for r in rows if r.get("district") in scope]
+    return {"predictions": rows, "total":len(rows), "data_scope":"Synthetic sandbox"}
+
+
+@app.get("/api/alerts")
+def api_weekly_alerts(profile: dict[str, Any] = Depends(get_authenticated_profile)):
+    _, admin = get_supabase_clients()
+    scope = _weekly_visible_districts(profile)
+    rows = admin.table("weekly_alerts").select("*").eq("data_scope", "Synthetic sandbox").order("created_at", desc=True).limit(500).execute().data or []
+    if scope is not None:
+        rows = [r for r in rows if r.get("district") in scope]
+    return {"alerts":rows, "total":len(rows), "data_scope":"Synthetic sandbox"}
+
+
+@app.patch("/api/alerts/{alert_id}")
+def api_update_weekly_alert(alert_id: str, payload: dict[str, Any] = Body(...), profile: dict[str, Any] = Depends(get_authenticated_profile)):
+    if profile.get("role") not in ("Administrator", "Health Officer"):
+        raise HTTPException(status_code=403, detail="Only an Administrator or Health Officer can review alerts.")
+    status = payload.get("status")
+    if status not in ("New", "Reviewed", "Resolved"):
+        raise HTTPException(status_code=422, detail="Invalid alert status.")
+    _, admin = get_supabase_clients()
+    result = admin.table("weekly_alerts").update({"status":status, "reviewed_by":profile["id"], "reviewed_at":pd.Timestamp.utcnow().isoformat()}).eq("id", alert_id).eq("data_scope", "Synthetic sandbox").select("*").execute().data or []
+    if not result:
+        raise HTTPException(status_code=404, detail="Weekly alert not found.")
+    validate_user_district_access(profile, {result[0]["district"]})
+    return result[0]
+
+
+@app.get("/api/forecasts")
+def api_weekly_forecast_trends(profile: dict[str, Any] = Depends(get_authenticated_profile)):
+    # The current model is a weekly risk classifier, not a future case-count forecaster.
+    return weekly_dashboard(profile)
+
+
+@app.get("/api/uploads")
+def api_weekly_batches(profile: dict[str, Any] = Depends(get_authenticated_profile)):
+    _, admin = get_supabase_clients()
+    scope = _weekly_visible_districts(profile)
+    batches = admin.table("weekly_batches").select("*").eq("data_scope", "Synthetic sandbox").order("week_start", desc=True).limit(200).execute().data or []
+    observations = admin.table("weekly_observations").select("batch_id, district").eq("data_scope", "Synthetic sandbox").execute().data or []
+    if scope is not None:
+        allowed_batch_ids = {o["batch_id"] for o in observations if o.get("district") in scope}
+        batches = [b for b in batches if b["id"] in allowed_batch_ids]
+    counts = {}
+    for o in observations:
+        counts[o["batch_id"]] = counts.get(o["batch_id"], 0) + 1
+    return {"batches":[{**b, "saved_observations":counts.get(b["id"],0)} for b in batches], "total":len(batches), "data_scope":"Synthetic sandbox"}
+
+
+@app.get("/api/explainability")
+def api_weekly_explanations(village_id: str | None = None, profile: dict[str, Any] = Depends(get_authenticated_profile)):
+    _, admin = get_supabase_clients()
+    scope = _weekly_visible_districts(profile)
+    query = admin.table("weekly_shap_explanations").select("*").eq("data_scope", "Synthetic sandbox").order("created_at", desc=True).limit(500)
+    if village_id:
+        query = query.eq("village_id", village_id)
+    rows = query.execute().data or []
+    if scope is not None:
+        rows = [r for r in rows if r.get("district") in scope]
+    return {"explanations":rows, "total":len(rows), "data_scope":"Synthetic sandbox"}
