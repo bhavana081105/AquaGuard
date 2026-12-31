@@ -1153,10 +1153,13 @@ def api_update_weekly_alert(alert_id: str, payload: dict[str, Any] = Body(...), 
     if status not in ("New", "Reviewed", "Resolved"):
         raise HTTPException(status_code=422, detail="Invalid alert status.")
     _, admin = get_supabase_clients()
+    existing = admin.table("weekly_alerts").select("id, district").eq("id", alert_id).eq("data_scope", "Synthetic sandbox").limit(1).execute().data or []
+    if not existing:
+        raise HTTPException(status_code=404, detail="Weekly alert not found.")
+    validate_user_district_access(profile, {existing[0]["district"]})
     result = admin.table("weekly_alerts").update({"status":status, "reviewed_by":profile["id"], "reviewed_at":pd.Timestamp.utcnow().isoformat()}).eq("id", alert_id).eq("data_scope", "Synthetic sandbox").select("*").execute().data or []
     if not result:
         raise HTTPException(status_code=404, detail="Weekly alert not found.")
-    validate_user_district_access(profile, {result[0]["district"]})
     return result[0]
 
 
