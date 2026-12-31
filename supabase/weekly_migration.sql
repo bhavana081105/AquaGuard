@@ -57,7 +57,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_observation_count integer;
   v_prediction_count integer;
@@ -88,7 +88,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.enforce_weekly_batch_completeness() from public, anon, authenticated;
 drop trigger if exists trg_weekly_batch_completeness on public.weekly_batches;
@@ -314,7 +314,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_obs record;
 begin
@@ -340,7 +340,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.enforce_weekly_prediction_consistency() from public, anon, authenticated;
 drop trigger if exists trg_weekly_prediction_consistency on public.weekly_predictions;
