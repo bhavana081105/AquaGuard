@@ -65,7 +65,10 @@ create table if not exists public.weekly_observations (
   longitude double precision not null check (longitude between 77.0 and 82.0),
   water_source_id text not null,
   water_source_type text not null check (
-    water_source_type in ('Piped Supply', 'Borewell', 'Hand Pump', 'Open Well', 'Surface Tank')
+    water_source_type in (
+      'Piped Supply', 'Borewell', 'Hand Pump', 'Open Well', 'Surface Tank',
+      'Open well', 'Piped supply', 'Tanker'
+    )
   ),
   rainfall_mm numeric(9,3),
   temperature_c numeric(5,2),
@@ -134,7 +137,7 @@ declare
   v_batch record;
 begin
   select v.id, v.village_id, v.district, v.latitude, v.longitude,
-         v.population, v.water_source_type, v.data_scope, v.is_synthetic
+         v.population, v.water_source_type, v.water_source_id, v.data_scope, v.is_synthetic
     into v_village
   from public.villages v
   where v.id = new.village_uuid;
@@ -144,8 +147,13 @@ begin
   end if;
 
   if v_village.village_id is distinct from new.village_id
-     or v_village.district is distinct from new.district then
-    raise exception 'Weekly observation village_id and district must match the villages table.';
+     or v_village.district is distinct from new.district
+     or v_village.latitude is distinct from new.latitude
+     or v_village.longitude is distinct from new.longitude
+     or v_village.population is distinct from new.population
+     or v_village.water_source_type is distinct from new.water_source_type
+     or v_village.water_source_id is distinct from new.water_source_id then
+    raise exception 'Weekly observation village metadata must exactly match the villages table.';
   end if;
 
   select b.id, b.week_start, b.data_scope, b.is_synthetic
