@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel, Field
 import pandas as pd
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
@@ -127,6 +128,74 @@ def get_authenticated_profile(
             status_code=401,
             detail="Could not verify the Supabase session. Please sign in again.",
         )
+
+
+
+class WeeklyManualEntry(BaseModel):
+    week_start: date
+    village_id: str = Field(min_length=1, max_length=32)
+    rainfall_mm: float | None = Field(default=None, ge=0, le=1000)
+    temperature_c: float | None = Field(default=None, ge=5, le=50)
+    humidity_percent: float | None = Field(default=None, ge=0, le=100)
+    flood_flag: int = Field(ge=0, le=1)
+    sanitation_coverage_percent: float | None = Field(default=None, ge=0, le=100)
+    water_supply_interruption_days: float | None = Field(default=None, ge=0, le=7)
+    stagnant_water_sites: int | None = Field(default=None, ge=0, le=10000)
+    turbidity_ntu: float | None = Field(default=None, ge=0, le=10000)
+    e_coli_cfu_100ml: float | None = Field(default=None, ge=0)
+    residual_chlorine_mg_l: float | None = Field(default=None, ge=0, le=20)
+    ph: float | None = Field(default=None, ge=0, le=14)
+    tds_mg_l: float | None = Field(default=None, ge=0, le=100000)
+    diarrhoea_cases_reported: int | None = Field(default=None, ge=0)
+    fever_cases_reported: int | None = Field(default=None, ge=0)
+
+
+def get_supported_villages(admin: Client) -> list[dict[str, Any]]:
+    supported_ids = set(pd.read_csv(HISTORY_FILE, usecols=["village_id"])["village_id"].astype(str).unique())
+    result = (
+        admin.table("villages")
+        .select("id, village_id, village_name, district, latitude, longitude, population, water_source_type, water_source_id, is_synthetic, data_scope")
+        .in_("village_id", sorted(supported_ids))
+        .order("village_id")
+        .execute()
+    )
+    rows = result.data or []
+    if {row["village_id"] for row in rows} != supported_ids:
+        raise HTTPException(status_code=409, detail="The 60 model-supported villages are not fully registered in Supabase. Apply and verify the weekly migration first.")
+    return rows
+
+
+def get_or_create_weekly_draft(admin: Client, week_start: date, user_id: str) -> dict[str, Any]:
+    existing = (
+        admin.table("weekly_batches")
+        .select("id, week_start, expected_villages, status, created_by, data_scope")
+        .eq("week_start", week_start.isoformat())
+        .eq("data_scope", "Synthetic sandbox")
+        .limit(1).execute().data or []
+    )
+    if existing:
+        if existing[0]["status"] != "draft":
+            raise HTTPException(status_code=409, detail=f"The batch for {week_start.isoformat()} is {existing[0]['status']} and cannot accept more manual entries.")
+        return existing[0]
+    try:
+        created = admin.table("weekly_batches").insert({
+            "week_start": week_start.isoformat(), "expected_villages": 60,
+            "status": "draft", "created_by": user_id,
+            "is_synthetic": True, "data_scope": "Synthetic sandbox",
+        }).execute()
+        return created.data[0]
+    except Exception:
+        existing = (
+            admin.table("weekly_batches")
+            .select("id, week_start, expected_villages, status, created_by, data_scope")
+            .eq("week_start", week_start.isoformat())
+            .eq("data_scope", "Synthetic sandbox")
+            .limit(1).execute().data or []
+        )
+        if existing and existing[0]["status"] == "draft":
+            return existing[0]
+        raise
+
 
 
 def clean_scalar(value: Any) -> Any:
@@ -509,6 +578,111 @@ def health():
         "checks": checks,
         "supabase_persistence_enabled": SUPABASE_ENABLED,
     }
+
+
+
+@app.get("/weekly/villages")
+def weekly_villages(profile: dict[str, Any] | None = Depends(get_authenticated_profile)):
+    if profile is None:
+        raise HTTPException(status_code=401, detail="Sign in to load registered villages.")
+    _, admin = get_supabase_clients()
+    villages = get_supported_villages(admin)
+    if profile.get("role") == "Administrator" or "ALL" in set(profile.get("district_scopes") or []):
+        visible = villages
+    else:
+        allowed = set(profile.get("district_scopes") or [])
+        visible = [row for row in villages if row["district"] in allowed]
+    return {"villages": visible, "total_supported": len(villages)}
+
+
+@app.get("/weekly/batches/{week_start}")
+def weekly_batch_progress(week_start: date, profile: dict[str, Any] | None = Depends(get_authenticated_profile)):
+    if profile is None:
+        raise HTTPException(status_code=401, detail="Sign in to view weekly batch progress.")
+    _, admin = get_supabase_clients()
+    batch_rows = (
+        admin.table("weekly_batches")
+        .select("id, week_start, expected_villages, status, created_by, data_scope")
+        .eq("week_start", week_start.isoformat())
+        .eq("data_scope", "Synthetic sandbox")
+        .limit(1).execute().data or []
+    )
+    supported = get_supported_villages(admin)
+    expected_ids = {row["village_id"] for row in supported}
+    if not batch_rows:
+        return {"batch": None, "completed_villages": 0, "expected_villages": 60,
+                "missing_village_ids": sorted(expected_ids), "ready_for_prediction": False}
+    batch = batch_rows[0]
+    observations = (
+        admin.table("weekly_observations").select("village_id, district")
+        .eq("batch_id", batch["id"]).execute().data or []
+    )
+    saved_ids = {row["village_id"] for row in observations}
+    visible_districts = {row["district"] for row in supported
+                         if profile.get("role") == "Administrator"
+                         or "ALL" in set(profile.get("district_scopes") or [])
+                         or row["district"] in set(profile.get("district_scopes") or [])}
+    if profile.get("role") != "Administrator" and "ALL" not in set(profile.get("district_scopes") or []):
+        inaccessible = {row["district"] for row in observations} - visible_districts
+        if inaccessible:
+            raise HTTPException(status_code=403, detail="This batch contains entries outside your district scope.")
+    return {"batch": batch, "completed_villages": len(saved_ids), "expected_villages": 60,
+            "missing_village_ids": sorted(expected_ids - saved_ids),
+            "ready_for_prediction": len(saved_ids) == 60 and batch["status"] in ("draft", "ready")}
+
+
+@app.post("/weekly/manual-entry")
+def save_weekly_manual_entry(entry: WeeklyManualEntry, profile: dict[str, Any] | None = Depends(get_authenticated_profile)):
+    if profile is None:
+        raise HTTPException(status_code=401, detail="Sign in before saving weekly observations.")
+    if entry.week_start.weekday() != 0:
+        raise HTTPException(status_code=422, detail="week_start must be a Monday (ISO week start).")
+    _, admin = get_supabase_clients()
+    villages = get_supported_villages(admin)
+    village_map = {row["village_id"]: row for row in villages}
+    village = village_map.get(entry.village_id.strip())
+    if village is None:
+        raise HTTPException(status_code=422, detail="This village is not supported by the current 60-village ML model.")
+    validate_user_district_access(profile, {village["district"]})
+    if village.get("is_synthetic") is not True or village.get("data_scope") != "Synthetic sandbox":
+        raise HTTPException(status_code=409, detail="Manual entry is currently restricted to Synthetic sandbox villages.")
+    batch = get_or_create_weekly_draft(admin, entry.week_start, profile["id"])
+    existing = (
+        admin.table("weekly_observations").select("id")
+        .eq("batch_id", batch["id"]).eq("village_id", entry.village_id.strip())
+        .limit(1).execute().data or []
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail=f"{entry.village_id} already has an entry for this week.")
+    payload = {
+        "batch_id": batch["id"], "village_uuid": village["id"],
+        "village_id": village["village_id"], "district": village["district"],
+        "week_start": entry.week_start.isoformat(), "week_of_year": entry.week_start.isocalendar().week,
+        "population": int(village["population"]), "latitude": float(village["latitude"]),
+        "longitude": float(village["longitude"]), "water_source_id": village["water_source_id"],
+        "water_source_type": village["water_source_type"], "rainfall_mm": entry.rainfall_mm,
+        "temperature_c": entry.temperature_c, "humidity_percent": entry.humidity_percent,
+        "flood_flag": entry.flood_flag, "sanitation_coverage_percent": entry.sanitation_coverage_percent,
+        "water_supply_interruption_days": entry.water_supply_interruption_days,
+        "stagnant_water_sites": entry.stagnant_water_sites, "turbidity_ntu": entry.turbidity_ntu,
+        "e_coli_cfu_100ml": entry.e_coli_cfu_100ml, "residual_chlorine_mg_l": entry.residual_chlorine_mg_l,
+        "ph": entry.ph, "tds_mg_l": entry.tds_mg_l,
+        "diarrhoea_cases_reported": entry.diarrhoea_cases_reported,
+        "fever_cases_reported": entry.fever_cases_reported, "submission_source": "manual",
+        "submitted_by": profile["id"], "is_synthetic": True, "data_scope": "Synthetic sandbox",
+    }
+    try:
+        admin.table("weekly_observations").insert(payload).execute()
+    except Exception as error:
+        raise HTTPException(status_code=409, detail=f"Could not save this entry; it may already exist. Database response: {str(error)[:300]}")
+    saved = admin.table("weekly_observations").select("village_id").eq("batch_id", batch["id"]).execute().data or []
+    saved_ids = {row["village_id"] for row in saved}
+    return {"message": "Weekly observation saved as a draft. No prediction has been run.",
+            "batch_id": batch["id"], "week_start": entry.week_start.isoformat(),
+            "completed_villages": len(saved_ids), "expected_villages": 60,
+            "missing_village_ids": sorted(set(village_map) - saved_ids),
+            "ready_for_prediction": len(saved_ids) == 60}
+
 
 
 @app.post("/predict")
