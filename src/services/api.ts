@@ -248,6 +248,11 @@ export const weeklyManualService = {
       body: JSON.stringify(payload),
     });
   },
+  runPrediction(batchId: string): Promise<WeeklyPredictionResponse> {
+    return weeklyAuthenticatedRequest(`/weekly/batches/${encodeURIComponent(batchId)}/predict`, {
+      method: 'POST',
+    });
+  },
 };
 
 export interface WeeklyPredictionResponse {
