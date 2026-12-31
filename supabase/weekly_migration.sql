@@ -392,6 +392,16 @@ using (
         and public.current_user_has_district(o.district)
     )
   )
+  or (
+    public.current_user_role() = 'Field Worker'
+    and public.current_user_is_active()
+    and weekly_batches.data_scope = 'Synthetic sandbox'
+    and exists (
+      select 1 from public.villages v
+      where v.data_scope = 'Synthetic sandbox'
+        and public.current_user_has_district(v.district)
+    )
+  )
 );
 
 drop policy if exists weekly_batches_insert_active on public.weekly_batches;
