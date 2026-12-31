@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiService } from '../services/api';
+import { weeklyPageService } from '../services/api';
 import type { AlertItem } from '../types';
 import { ROLE_PERMISSIONS } from '../utils/rbac';
 import { ResearchDisclaimer, RiskIndicator } from './RiskBadge';
@@ -84,10 +84,19 @@ export function Layout() {
       return;
     }
     let active = true;
-    apiService
+    weeklyPageService
       .getAlerts()
-      .then((list) => {
-        if (active) setAlerts(list);
+      .then(({ alerts: list }) => {
+        if (active) {
+          setAlerts(list.map((alert: any) => ({
+            id: alert.id,
+            villageName: alert.village_name,
+            predictedRisk: alert.predicted_risk,
+            district: alert.district,
+            alertDate: alert.week_start,
+            status: alert.status,
+          })));
+        }
       })
       .catch(() => {
         // Silent in header popover
