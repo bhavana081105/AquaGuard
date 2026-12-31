@@ -628,7 +628,7 @@ def weekly_batch_progress(week_start: date, profile: dict[str, Any] | None = Dep
             raise HTTPException(status_code=403, detail="This batch contains entries outside your district scope.")
     return {"batch": batch, "completed_villages": len(saved_ids), "expected_villages": 60,
             "missing_village_ids": sorted(expected_ids - saved_ids),
-            "ready_for_prediction": len(saved_ids) == 60 and batch["status"] in ("draft", "ready")}
+            "ready_for_prediction": len(saved_ids) == 60 and batch["status"] in ("draft", "ready", "failed")}
 
 
 @app.post("/weekly/manual-entry")
