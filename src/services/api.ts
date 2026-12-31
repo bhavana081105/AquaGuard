@@ -219,7 +219,7 @@ async function weeklyAuthenticatedRequest<T>(path: string, options: RequestInit 
   if (error || !data.session?.access_token) {
     throw new Error('Your Supabase session has expired. Please sign in again.');
   }
-  const response = await fetch(`${API_CONFIG.baseUrl.replace(/\\/$/, '')}${path}`, {
+  const response = await fetch(`${API_CONFIG.baseUrl.replace(/\/$/, '')}${path}`, {
     ...options,
     headers: {
       Authorization: `Bearer ${data.session.access_token}`,
