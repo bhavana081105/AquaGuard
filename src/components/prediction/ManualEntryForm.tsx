@@ -136,7 +136,10 @@ export function ManualEntryForm() {
         flood_flag: Number(floodFlag),
         ...payload,
       });
-      setProgress(result);
+      setProgress({
+        ...result,
+        batch: { id: result.batch_id, week_start: result.week_start, status: 'draft' },
+      });
       setNotice(`Saved ${selectedVillage.village_id}. ${result.completed_villages} of 60 villages are complete. No prediction has been run.`);
       setValues(EMPTY_VALUES);
       setFloodFlag('0');
