@@ -629,7 +629,7 @@ def weekly_dashboard(profile: dict[str, Any] | None = Depends(get_authenticated_
             "label": batch["week_start"],
             **counts,
         })
-        if batch["id"] == batches[0]["id"] if batches else False:
+        if batches and batch["id"] == batches[0]["id"]:
             latest_predictions = rows
             latest_week = batch["week_start"]
 
