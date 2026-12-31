@@ -336,3 +336,40 @@ export interface DashboardStats {
     predictionHistoryCount: number;
   };
 }
+
+
+/** Aggregated values from processed weekly model batches. */
+export interface WeeklyDashboardVillage {
+  village_id: string;
+  village_name: string;
+  district: string;
+  latitude: number;
+  longitude: number;
+  predicted_risk: RiskLevel;
+  probabilities: { low: number; medium: number; high: number };
+  prediction_confidence_pct: number;
+}
+
+export interface WeeklyDashboardAlert {
+  id: string;
+  village_id: string;
+  village_name: string;
+  district: string;
+  week_start: string;
+  predicted_risk: Exclude<RiskLevel, 'Low'>;
+  trigger_summary: string;
+  recommended_actions: string[];
+  status: AlertStatus;
+}
+
+export interface WeeklyDashboardStats {
+  data_scope: 'Synthetic sandbox';
+  latest_week: string | null;
+  total_villages: number;
+  predicted_villages: number;
+  risk_counts: { low: number; medium: number; high: number };
+  weekly_trends: { week_start: string; label: string; low: number; medium: number; high: number }[];
+  district_distribution: { district: string; low: number; medium: number; high: number; total_villages: number }[];
+  villages: WeeklyDashboardVillage[];
+  recent_alerts: WeeklyDashboardAlert[];
+}
