@@ -26,7 +26,7 @@ alter table public.villages
 create table if not exists public.weekly_batches (
   id uuid primary key default gen_random_uuid(),
   week_start date not null,
-  expected_villages integer not null default 60 check (expected_villages > 0),
+  expected_villages integer not null default 60 check (expected_villages = 60),
   status text not null default 'draft'
     check (status in ('draft', 'ready', 'processing', 'processed', 'failed')),
   uploaded_file_id uuid references public.uploaded_files(id) on delete set null,
@@ -50,6 +50,51 @@ create trigger trg_weekly_batches_updated_at
 
 create index if not exists idx_weekly_batches_week on public.weekly_batches (week_start desc);
 create index if not exists idx_weekly_batches_status on public.weekly_batches (status);
+
+-- A batch cannot enter inference until all 60 distinct villages are present.
+create or replace function public.enforce_weekly_batch_completeness()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_observation_count integer;
+  v_prediction_count integer;
+begin
+  if new.status in ('processing', 'processed') then
+    select count(distinct o.village_id)
+      into v_observation_count
+    from public.weekly_observations o
+    where o.batch_id = new.id;
+
+    if v_observation_count <> new.expected_villages then
+      raise exception 'Weekly batch requires % distinct village observations; found %.',
+        new.expected_villages, v_observation_count;
+    end if;
+  end if;
+
+  if new.status = 'processed' then
+    select count(*)
+      into v_prediction_count
+    from public.weekly_predictions p
+    where p.batch_id = new.id;
+
+    if v_prediction_count <> new.expected_villages then
+      raise exception 'Weekly batch requires % predictions before completion; found %.',
+        new.expected_villages, v_prediction_count;
+    end if;
+  end if;
+
+  return new;
+end;
+$;
+
+revoke all on function public.enforce_weekly_batch_completeness() from public, anon, authenticated;
+drop trigger if exists trg_weekly_batch_completeness on public.weekly_batches;
+create trigger trg_weekly_batch_completeness
+  before update of status on public.weekly_batches
+  for each row execute function public.enforce_weekly_batch_completeness();
 
 -- 2. Raw weekly inputs. Column names match the ML inference CSV contract.
 create table if not exists public.weekly_observations (
@@ -263,6 +308,46 @@ create index if not exists idx_weekly_predictions_batch on public.weekly_predict
 create index if not exists idx_weekly_predictions_week_risk on public.weekly_predictions (week_start desc, predicted_risk);
 create index if not exists idx_weekly_predictions_district on public.weekly_predictions (district, week_start desc);
 
+-- Prevent backend output from being attached to the wrong observation or batch.
+create or replace function public.enforce_weekly_prediction_consistency()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_obs record;
+begin
+  select o.batch_id, o.village_uuid, o.village_id, o.district, o.week_start,
+         o.data_scope, o.is_synthetic
+    into v_obs
+  from public.weekly_observations o
+  where o.id = new.weekly_observation_id;
+
+  if not found then
+    raise exception 'Referenced weekly observation does not exist.';
+  end if;
+
+  if new.batch_id is distinct from v_obs.batch_id
+     or new.village_uuid is distinct from v_obs.village_uuid
+     or new.village_id is distinct from v_obs.village_id
+     or new.district is distinct from v_obs.district
+     or new.week_start is distinct from v_obs.week_start
+     or new.data_scope is distinct from v_obs.data_scope
+     or new.is_synthetic is distinct from v_obs.is_synthetic then
+    raise exception 'Weekly prediction metadata must match its source observation.';
+  end if;
+
+  return new;
+end;
+$;
+
+revoke all on function public.enforce_weekly_prediction_consistency() from public, anon, authenticated;
+drop trigger if exists trg_weekly_prediction_consistency on public.weekly_predictions;
+create trigger trg_weekly_prediction_consistency
+  before insert or update on public.weekly_predictions
+  for each row execute function public.enforce_weekly_prediction_consistency();
+
 -- 4. SHAP explanation for each weekly prediction.
 create table if not exists public.weekly_shap_explanations (
   id uuid primary key default gen_random_uuid(),
@@ -405,9 +490,9 @@ using (
     and public.current_user_is_active()
     and weekly_batches.data_scope = 'Synthetic sandbox'
     and exists (
-      select 1 from public.villages v
-      where v.data_scope = 'Synthetic sandbox'
-        and public.current_user_has_district(v.district)
+      select 1 from public.weekly_observations o
+      where o.batch_id = weekly_batches.id
+        and public.current_user_has_district(o.district)
     )
   )
 );
