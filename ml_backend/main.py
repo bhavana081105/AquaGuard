@@ -685,6 +685,192 @@ def save_weekly_manual_entry(entry: WeeklyManualEntry, profile: dict[str, Any] |
 
 
 
+
+@app.post("/weekly/batches/{batch_id}/predict")
+def predict_manual_weekly_batch(
+    batch_id: str,
+    profile: dict[str, Any] | None = Depends(get_authenticated_profile),
+):
+    if profile is None:
+        raise HTTPException(status_code=401, detail="Sign in before running weekly prediction.")
+    if not all([HISTORY_FILE.exists(), MODEL_FILE.exists(), INFERENCE_SCRIPT.exists()]):
+        raise HTTPException(status_code=500, detail="Required ML files are missing.")
+
+    _, admin = get_supabase_clients()
+    batches = (
+        admin.table("weekly_batches")
+        .select("id, week_start, expected_villages, status, data_scope, is_synthetic")
+        .eq("id", batch_id).limit(1).execute().data or []
+    )
+    if not batches:
+        raise HTTPException(status_code=404, detail="Weekly batch was not found.")
+    batch = batches[0]
+    if batch.get("data_scope") != "Synthetic sandbox" or batch.get("is_synthetic") is not True:
+        raise HTTPException(status_code=409, detail="The current weekly model only supports Synthetic sandbox batches.")
+    if batch["status"] not in ("draft", "ready", "failed"):
+        raise HTTPException(status_code=409, detail=f"This batch is {batch['status']} and cannot be processed.")
+
+    observations = (
+        admin.table("weekly_observations")
+        .select("*").eq("batch_id", batch_id).execute().data or []
+    )
+    supported_villages = get_supported_villages(admin)
+    supported_ids = {row["village_id"] for row in supported_villages}
+    observation_ids = {row["village_id"] for row in observations}
+    if len(observations) != 60 or observation_ids != supported_ids:
+        missing = sorted(supported_ids - observation_ids)
+        unexpected = sorted(observation_ids - supported_ids)
+        raise HTTPException(
+            status_code=409,
+            detail={"message": f"Prediction requires exactly the 60 supported village entries; found {len(observations)}.",
+                    "missing_village_ids": missing[:20], "unexpected_village_ids": unexpected[:20]},
+        )
+
+    districts = {row["district"] for row in observations}
+    validate_user_district_access(profile, districts)
+
+    input_rows = []
+    for row in observations:
+        input_rows.append({column: row.get(column) for column in WEEKLY_COLUMNS})
+    frame = pd.DataFrame(input_rows, columns=WEEKLY_COLUMNS)
+    week_start, validated_rows = validate_weekly_csv(frame)
+    csv_bytes = frame.to_csv(index=False).encode("utf-8")
+
+    # Claim the batch before inference to prevent two users processing it simultaneously.
+    claimed = (
+        admin.table("weekly_batches")
+        .update({"status": "processing"})
+        .eq("id", batch_id)
+        .in_("status", ["draft", "ready", "failed"])
+        .select("id").execute().data or []
+    )
+    if not claimed:
+        raise HTTPException(status_code=409, detail="Another request has already started processing this batch.")
+
+    try:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            input_file = temp_path / "weekly_manual_observations.csv"
+            output_dir = temp_path / "outputs"
+            input_file.write_bytes(csv_bytes)
+            output_dir.mkdir()
+            command = [
+                sys.executable, str(INFERENCE_SCRIPT),
+                "--history", str(HISTORY_FILE),
+                "--new-observations", str(input_file),
+                "--bundle", str(MODEL_FILE),
+                "--output-dir", str(output_dir),
+            ]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+            if result.returncode != 0:
+                raise RuntimeError("Inference failed: " + result.stderr[-3500:])
+
+            predictions_frame = pd.read_csv(output_dir / "predictions.csv")
+            explanations_frame = pd.read_csv(output_dir / "shap_explanations.csv")
+            with open(output_dir / "inference_metadata.json", "r", encoding="utf-8") as metadata_file:
+                metadata = json.load(metadata_file)
+            predictions = predictions_frame.to_dict(orient="records")
+            explanations = [{
+                "village_id": row["village_id"],
+                "week_start": row["week_start"],
+                "predicted_risk": row["predicted_risk"],
+                "explained_class": row["explained_class"],
+                "top_factors": json.loads(row["top_10_shap_factors"]),
+            } for row in explanations_frame.to_dict(orient="records")]
+
+        village_map = {row["village_id"]: row for row in supported_villages}
+        observation_map = {row["village_id"]: row for row in observations}
+        prediction_map = {row["village_id"]: row for row in predictions}
+        explanation_map = {row["village_id"]: row for row in explanations}
+        if set(prediction_map) != supported_ids or set(explanation_map) != supported_ids:
+            raise RuntimeError("Inference did not return exactly one prediction and explanation per supported village.")
+
+        prediction_payload = []
+        for village_id in sorted(supported_ids):
+            village = village_map[village_id]
+            observation = observation_map[village_id]
+            pred = prediction_map[village_id]
+            prediction_payload.append({
+                "batch_id": batch_id,
+                "weekly_observation_id": observation["id"],
+                "village_uuid": village["id"],
+                "village_id": village_id,
+                "district": village["district"],
+                "week_start": week_start,
+                "predicted_risk": pred["predicted_risk"],
+                "probability_low": float(pred["probability_low"]),
+                "probability_medium": float(pred["probability_medium"]),
+                "probability_high": float(pred["probability_high"]),
+                "probability_sum": float(pred["probability_sum"]),
+                "model_version": str(metadata.get("selected_model", "XGBoost")) + (f" | {metadata.get('schema_version')}" if metadata.get("schema_version") else ""),
+                "submitted_by": profile["id"],
+                "is_synthetic": True,
+                "data_scope": "Synthetic sandbox",
+            })
+        saved_predictions = admin.table("weekly_predictions").insert(prediction_payload).execute().data or []
+        if len(saved_predictions) != 60:
+            raise RuntimeError("Database did not return all 60 saved predictions.")
+
+        shap_payload = []
+        alert_payload = []
+        saved_prediction_map = {row["village_id"]: row for row in saved_predictions}
+        for village_id in sorted(supported_ids):
+            pred = saved_prediction_map[village_id]
+            explanation = explanation_map[village_id]
+            factors = explanation.get("top_factors") or []
+            summary = "Top model factors: " + ", ".join(
+                f"{item.get('feature', 'feature')} ({float(item.get('shap_value', 0)):+.4f})"
+                for item in factors[:5]
+            )
+            shap_payload.append({
+                "prediction_id": pred["id"], "village_id": village_id,
+                "district": village_map[village_id]["district"],
+                "explained_class": explanation["explained_class"],
+                "top_factors": factors, "summary": summary,
+                "is_synthetic": True, "data_scope": "Synthetic sandbox",
+            })
+            if pred["predicted_risk"] in ("Medium", "High"):
+                risk = pred["predicted_risk"]
+                alert_payload.append({
+                    "prediction_id": pred["id"], "village_id": village_id,
+                    "village_name": village_map[village_id]["village_name"],
+                    "district": village_map[village_id]["district"],
+                    "week_start": week_start, "predicted_risk": risk,
+                    "trigger_summary": f"The weekly model classified {village_id} as {risk} risk. This is a synthetic research signal, not a confirmed outbreak.",
+                    "recommended_actions": [
+                        "Verify the reported weekly measurements and case counts.",
+                        "Arrange a field-level review of the village water sources.",
+                        "Escalate to the responsible public-health officer if the signal is corroborated.",
+                    ],
+                    "is_synthetic": True, "data_scope": "Synthetic sandbox",
+                })
+        admin.table("weekly_shap_explanations").insert(shap_payload).execute()
+        if alert_payload:
+            admin.table("weekly_alerts").insert(alert_payload).execute()
+        admin.table("weekly_batches").update({"status": "processed"}).eq("id", batch_id).execute()
+
+        return {
+            "status": "success",
+            "message": "Weekly manual-entry batch predicted and saved successfully.",
+            "predictions": predictions,
+            "explanations": explanations,
+            "metadata": metadata,
+            "persistence": {"enabled": True, "saved": True, "batch_id": batch_id,
+                            "message": "Predictions, SHAP explanations and risk alerts were saved against the existing manual-entry batch."},
+        }
+    except Exception as error:
+        try:
+            # Keep submitted observations for correction/retry, but remove incomplete generated outputs.
+            admin.table("weekly_predictions").delete().eq("batch_id", batch_id).execute()
+            admin.table("weekly_batches").update({"status": "failed"}).eq("id", batch_id).execute()
+        except Exception:
+            pass
+        if isinstance(error, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail=f"Weekly prediction failed. Draft observations were retained for retry. {str(error)[:500]}")
+
+
+
 @app.post("/predict")
 async def predict(
     file: UploadFile = File(...),
