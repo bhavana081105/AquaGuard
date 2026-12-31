@@ -235,6 +235,13 @@ async function weeklyAuthenticatedRequest<T>(path: string, options: RequestInit 
   return response.json() as Promise<T>;
 }
 
+
+export const weeklyDashboardService = {
+  getDashboard(): Promise<import('../types').WeeklyDashboardStats> {
+    return weeklyAuthenticatedRequest('/weekly/dashboard');
+  },
+};
+
 export const weeklyManualService = {
   getVillages(): Promise<{ villages: WeeklyVillage[]; total_supported: number }> {
     return weeklyAuthenticatedRequest('/weekly/villages');
