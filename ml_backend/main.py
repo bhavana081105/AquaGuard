@@ -1,57 +1,498 @@
-from fastapi.middleware.cors import CORSMiddleware
+import io
 import json
+import math
+import os
+import subprocess
 import sys
 import tempfile
-import subprocess
+from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from supabase import Client, create_client
 
 
-# Project paths
+# Load secrets from the ignored repository-root .env file.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
 
-HISTORY_FILE = (
-    PROJECT_ROOT / "ML_Final_Package" / "dataset" / "history.csv"
-)
-
+HISTORY_FILE = PROJECT_ROOT / "ML_Final_Package" / "dataset" / "history.csv"
 MODEL_FILE = (
     PROJECT_ROOT / "ML_Final_Package" / "model"
     / "waterborne_risk_model_bundle.joblib"
 )
-
 INFERENCE_SCRIPT = (
     PROJECT_ROOT / "ML_Final_Package" / "inference"
     / "infer_waterborne_risk.py"
 )
 
+WEEKLY_COLUMNS = [
+    "village_id", "week_start", "week_of_year", "population",
+    "latitude", "longitude", "water_source_id", "water_source_type",
+    "rainfall_mm", "temperature_c", "humidity_percent", "flood_flag",
+    "sanitation_coverage_percent", "water_supply_interruption_days",
+    "stagnant_water_sites", "turbidity_ntu", "e_coli_cfu_100ml",
+    "residual_chlorine_mg_l", "ph", "tds_mg_l",
+    "diarrhoea_cases_reported", "fever_cases_reported",
+]
+
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "").strip()
+SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+SUPABASE_CONFIG_VALUES = (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY)
+SUPABASE_ENABLED = all(SUPABASE_CONFIG_VALUES)
+SUPABASE_PARTIALLY_CONFIGURED = any(SUPABASE_CONFIG_VALUES)
+
+_admin_client: Client | None = None
+_auth_client: Client | None = None
+
+
+def get_supabase_clients() -> tuple[Client, Client]:
+    global _admin_client, _auth_client
+
+    if not SUPABASE_ENABLED:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Supabase backend is not fully configured. Set SUPABASE_URL, "
+                "SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY in the root .env file."
+            ),
+        )
+
+    if _admin_client is None:
+        _admin_client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    if _auth_client is None:
+        _auth_client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+
+    return _auth_client, _admin_client
+
+
+def get_authenticated_profile(
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any] | None:
+    if not SUPABASE_ENABLED:
+        if SUPABASE_PARTIALLY_CONFIGURED:
+            raise HTTPException(
+                status_code=503,
+                detail="Supabase environment variables are incomplete.",
+            )
+        # Local inference-only mode is retained until Supabase is configured.
+        return None
+
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="A Supabase Bearer token is required.")
+
+    token = authorization.split(" ", 1)[1].strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="The Supabase access token is empty.")
+
+    try:
+        auth_client, admin_client = get_supabase_clients()
+        auth_result = auth_client.auth.get_user(token)
+        auth_user = getattr(auth_result, "user", None)
+        if auth_user is None:
+            auth_data = getattr(auth_result, "data", None)
+            auth_user = getattr(auth_data, "user", None)
+        if auth_user is None or not getattr(auth_user, "id", None):
+            raise HTTPException(status_code=401, detail="The Supabase session is invalid.")
+
+        profile_result = (
+            admin_client.table("profiles")
+            .select("id, role, is_active, district_scopes")
+            .eq("id", auth_user.id)
+            .limit(1)
+            .execute()
+        )
+        profiles = profile_result.data or []
+        if not profiles:
+            raise HTTPException(status_code=403, detail="No application profile exists for this account.")
+
+        profile = profiles[0]
+        if profile.get("is_active") is not True:
+            raise HTTPException(status_code=403, detail="This account is inactive.")
+
+        if profile.get("role") not in ("Administrator", "Health Officer", "Field Worker"):
+            raise HTTPException(status_code=403, detail="This account has an invalid application role.")
+
+        return profile
+
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=401,
+            detail="Could not verify the Supabase session. Please sign in again.",
+        )
+
+
+def clean_scalar(value: Any) -> Any:
+    if pd.isna(value):
+        return None
+    if hasattr(value, "item"):
+        value = value.item()
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def validate_weekly_csv(frame: pd.DataFrame) -> tuple[str, list[str]]:
+    missing = sorted(set(WEEKLY_COLUMNS) - set(frame.columns))
+    extra = sorted(set(frame.columns) - set(WEEKLY_COLUMNS))
+    if missing or extra:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "The CSV must contain exactly the 22 weekly inference columns.",
+                "missing_columns": missing,
+                "unexpected_columns": extra,
+            },
+        )
+
+    if frame.empty:
+        raise HTTPException(status_code=400, detail="The uploaded CSV contains no rows.")
+
+    frame = frame.copy()
+    frame["village_id"] = frame["village_id"].astype(str).str.strip()
+    if frame["village_id"].duplicated().any():
+        duplicates = frame.loc[frame["village_id"].duplicated(), "village_id"].tolist()
+        raise HTTPException(
+            status_code=422,
+            detail=f"Duplicate village IDs were found: {duplicates[:10]}",
+        )
+
+    if len(frame) != 60:
+        raise HTTPException(
+            status_code=422,
+            detail=f"The current model requires exactly 60 village rows; received {len(frame)}.",
+        )
+
+    week_values = pd.to_datetime(frame["week_start"], errors="coerce")
+    if week_values.isna().any():
+        raise HTTPException(status_code=422, detail="Every row must have a valid week_start date.")
+
+    unique_weeks = week_values.dt.date.unique()
+    if len(unique_weeks) != 1:
+        raise HTTPException(status_code=422, detail="Upload exactly one week per batch.")
+
+    week_start = unique_weeks[0].isoformat()
+    iso_weeks = week_values.dt.isocalendar().week.astype(int)
+    supplied_weeks = pd.to_numeric(frame["week_of_year"], errors="coerce")
+    if supplied_weeks.isna().any() or not (supplied_weeks.astype(int) == iso_weeks).all():
+        raise HTTPException(
+            status_code=422,
+            detail="week_of_year must match the ISO week number derived from week_start.",
+        )
+
+    history_ids = set(
+        pd.read_csv(HISTORY_FILE, usecols=["village_id"])["village_id"].astype(str).unique()
+    )
+    uploaded_ids = set(frame["village_id"])
+    if uploaded_ids != history_ids:
+        missing_ids = sorted(history_ids - uploaded_ids)
+        unexpected_ids = sorted(uploaded_ids - history_ids)
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Village IDs must exactly match the 60 villages supported by the current model.",
+                "missing_village_ids": missing_ids[:15],
+                "unexpected_village_ids": unexpected_ids[:15],
+            },
+        )
+
+    frame["week_start"] = week_values.dt.date.astype(str)
+    frame["week_of_year"] = iso_weeks
+    return week_start, frame.to_dict(orient="records")
+
+
+def validate_user_district_access(profile: dict[str, Any], districts: set[str]) -> None:
+    if profile.get("role") == "Administrator":
+        return
+
+    allowed = set(profile.get("district_scopes") or [])
+    if "ALL" in allowed:
+        return
+
+    missing = sorted(districts - allowed)
+    if missing:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "This upload includes districts outside your assigned scope: "
+                + ", ".join(missing)
+                + ". A user with access to all five model districts must submit this complete CSV batch."
+            ),
+        )
+
+
+def persist_weekly_results(
+    profile: dict[str, Any],
+    week_start: str,
+    input_rows: list[dict[str, Any]],
+    predictions: list[dict[str, Any]],
+    explanations: list[dict[str, Any]],
+    metadata: dict[str, Any],
+) -> str:
+    _, admin = get_supabase_clients()
+    user_id = profile["id"]
+
+    village_ids = [str(row["village_id"]) for row in input_rows]
+    village_result = (
+        admin.table("villages")
+        .select(
+            "id, village_id, village_name, district, latitude, longitude, population, "
+            "water_source_type, water_source_id, is_synthetic, data_scope"
+        )
+        .in_("village_id", village_ids)
+        .execute()
+    )
+    village_rows = village_result.data or []
+    villages = {row["village_id"]: row for row in village_rows}
+
+    if set(villages) != set(village_ids):
+        raise HTTPException(
+            status_code=409,
+            detail="The Supabase villages table is not seeded with the exact 60 model villages. Apply and verify the weekly migration first.",
+        )
+
+    districts = {row["district"] for row in village_rows}
+    validate_user_district_access(profile, districts)
+
+    for row in input_rows:
+        village = villages[str(row["village_id"])]
+        if village.get("data_scope") != "Synthetic sandbox" or village.get("is_synthetic") is not True:
+            raise HTTPException(status_code=409, detail="The current model batch only supports the seeded Synthetic sandbox villages.")
+
+        metadata_checks = {
+            "population": int(village["population"]),
+            "latitude": float(village["latitude"]),
+            "longitude": float(village["longitude"]),
+        }
+        for field, expected in metadata_checks.items():
+            actual = pd.to_numeric(row.get(field), errors="coerce")
+            if pd.isna(actual) or not math.isclose(float(actual), expected, rel_tol=0, abs_tol=0.00001):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"{field} for {row['village_id']} does not match the registered village metadata.",
+                )
+
+        for field in ("water_source_id", "water_source_type"):
+            if str(row.get(field, "")).strip() != str(village.get(field, "")).strip():
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"{field} for {row['village_id']} does not match the registered village metadata.",
+                )
+
+    existing = (
+        admin.table("weekly_batches")
+        .select("id, status")
+        .eq("week_start", week_start)
+        .eq("data_scope", "Synthetic sandbox")
+        .limit(1)
+        .execute()
+        .data
+        or []
+    )
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail=f"A Synthetic sandbox batch already exists for {week_start} (status: {existing[0]['status']}). Do not overwrite an existing batch.",
+        )
+
+    batch_id: str | None = None
+    try:
+        batch_result = (
+            admin.table("weekly_batches")
+            .insert({
+                "week_start": week_start,
+                "expected_villages": 60,
+                "status": "draft",
+                "created_by": user_id,
+                "is_synthetic": True,
+                "data_scope": "Synthetic sandbox",
+            })
+            .execute()
+        )
+        batch_id = batch_result.data[0]["id"]
+
+        observation_payload = []
+        for row in input_rows:
+            village = villages[str(row["village_id"])]
+            observation_payload.append({
+                "batch_id": batch_id,
+                "village_uuid": village["id"],
+                "village_id": village["village_id"],
+                "district": village["district"],
+                "week_start": week_start,
+                "week_of_year": int(row["week_of_year"]),
+                "population": int(village["population"]),
+                "latitude": float(village["latitude"]),
+                "longitude": float(village["longitude"]),
+                "water_source_id": village["water_source_id"],
+                "water_source_type": village["water_source_type"],
+                "rainfall_mm": clean_scalar(row.get("rainfall_mm")),
+                "temperature_c": clean_scalar(row.get("temperature_c")),
+                "humidity_percent": clean_scalar(row.get("humidity_percent")),
+                "flood_flag": int(row["flood_flag"]),
+                "sanitation_coverage_percent": clean_scalar(row.get("sanitation_coverage_percent")),
+                "water_supply_interruption_days": clean_scalar(row.get("water_supply_interruption_days")),
+                "stagnant_water_sites": clean_scalar(row.get("stagnant_water_sites")),
+                "turbidity_ntu": clean_scalar(row.get("turbidity_ntu")),
+                "e_coli_cfu_100ml": clean_scalar(row.get("e_coli_cfu_100ml")),
+                "residual_chlorine_mg_l": clean_scalar(row.get("residual_chlorine_mg_l")),
+                "ph": clean_scalar(row.get("ph")),
+                "tds_mg_l": clean_scalar(row.get("tds_mg_l")),
+                "diarrhoea_cases_reported": clean_scalar(row.get("diarrhoea_cases_reported")),
+                "fever_cases_reported": clean_scalar(row.get("fever_cases_reported")),
+                "submission_source": "csv",
+                "submitted_by": user_id,
+                "is_synthetic": True,
+                "data_scope": "Synthetic sandbox",
+            })
+
+        observation_result = (
+            admin.table("weekly_observations")
+            .insert(observation_payload)
+            .execute()
+        )
+        observations = observation_result.data or []
+        observation_by_village = {row["village_id"]: row for row in observations}
+        if len(observation_by_village) != 60:
+            raise RuntimeError("Supabase did not return all 60 saved weekly observations.")
+
+        admin.table("weekly_batches").update({"status": "processing"}).eq("id", batch_id).execute()
+
+        prediction_payload = []
+        prediction_by_village = {row["village_id"]: row for row in predictions}
+        for village_id in village_ids:
+            pred = prediction_by_village[village_id]
+            obs = observation_by_village[village_id]
+            prediction_payload.append({
+                "batch_id": batch_id,
+                "weekly_observation_id": obs["id"],
+                "village_uuid": villages[village_id]["id"],
+                "village_id": village_id,
+                "district": villages[village_id]["district"],
+                "week_start": week_start,
+                "predicted_risk": pred["predicted_risk"],
+                "probability_low": float(pred["probability_low"]),
+                "probability_medium": float(pred["probability_medium"]),
+                "probability_high": float(pred["probability_high"]),
+                "probability_sum": float(pred["probability_sum"]),
+                "model_version": str(metadata.get("selected_model", "XGBoost"))
+                    + (f" | {metadata.get('schema_version')}" if metadata.get("schema_version") else ""),
+                "submitted_by": user_id,
+                "is_synthetic": True,
+                "data_scope": "Synthetic sandbox",
+            })
+
+        prediction_result = (
+            admin.table("weekly_predictions")
+            .insert(prediction_payload)
+            .execute()
+        )
+        saved_predictions = prediction_result.data or []
+        prediction_by_village_id = {row["village_id"]: row for row in saved_predictions}
+        if len(prediction_by_village_id) != 60:
+            raise RuntimeError("Supabase did not return all 60 saved predictions.")
+
+        explanation_by_village = {row["village_id"]: row for row in explanations}
+        shap_payload = []
+        alert_payload = []
+        for village_id in village_ids:
+            pred = prediction_by_village_id[village_id]
+            explanation = explanation_by_village[village_id]
+            factors = explanation.get("top_factors") or []
+            summary = "Top model factors: " + ", ".join(
+                f"{item.get('feature', 'feature')} ({float(item.get('shap_value', 0)):+.4f})"
+                for item in factors[:5]
+            )
+            shap_payload.append({
+                "prediction_id": pred["id"],
+                "village_id": village_id,
+                "district": villages[village_id]["district"],
+                "explained_class": explanation["explained_class"],
+                "top_factors": factors,
+                "summary": summary,
+                "is_synthetic": True,
+                "data_scope": "Synthetic sandbox",
+            })
+
+            if pred["predicted_risk"] in ("Medium", "High"):
+                risk = pred["predicted_risk"]
+                alert_payload.append({
+                    "prediction_id": pred["id"],
+                    "village_id": village_id,
+                    "village_name": villages[village_id]["village_name"],
+                    "district": villages[village_id]["district"],
+                    "week_start": week_start,
+                    "predicted_risk": risk,
+                    "trigger_summary": (
+                        f"The weekly model classified {village_id} as {risk} risk. "
+                        "This is a synthetic research signal, not a confirmed outbreak."
+                    ),
+                    "recommended_actions": [
+                        "Verify the reported weekly measurements and case counts.",
+                        "Arrange a field-level review of the village water sources.",
+                        "Escalate to the responsible public-health officer if the signal is corroborated.",
+                    ],
+                    "is_synthetic": True,
+                    "data_scope": "Synthetic sandbox",
+                })
+
+        admin.table("weekly_shap_explanations").insert(shap_payload).execute()
+        if alert_payload:
+            admin.table("weekly_alerts").insert(alert_payload).execute()
+
+        admin.table("weekly_batches").update({"status": "processed"}).eq("id", batch_id).execute()
+        return batch_id
+
+    except HTTPException:
+        if batch_id:
+            try:
+                admin.table("weekly_batches").delete().eq("id", batch_id).execute()
+            except Exception:
+                pass
+        raise
+    except Exception as error:
+        if batch_id:
+            try:
+                admin.table("weekly_batches").delete().eq("id", batch_id).execute()
+            except Exception:
+                pass
+        raise HTTPException(
+            status_code=500,
+            detail=f"Could not persist the complete weekly batch. No partial batch should be retained. Database error: {str(error)[:500]}",
+        )
+
 
 app = FastAPI(
     title="Water-Borne Disease Risk Prediction API",
     description=(
-        "Research prototype using an existing "
-        "XGBoost model and spatiotemporal inference pipeline."
+        "Research prototype using the existing weekly XGBoost model, "
+        "spatiotemporal inference pipeline and optional Supabase persistence."
     ),
-    version="1.0.0"
+    version="1.1.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000"
-    ],
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
 @app.get("/")
 def home():
     return {
         "message": "Water-Borne Disease Risk Prediction API",
         "status": "running",
-        "documentation": "/docs"
+        "documentation": "/docs",
     }
 
 
@@ -60,142 +501,117 @@ def health():
     files = {
         "history": HISTORY_FILE,
         "model": MODEL_FILE,
-        "inference_script": INFERENCE_SCRIPT
+        "inference_script": INFERENCE_SCRIPT,
     }
-
-    checks = {
-        name: path.exists()
-        for name, path in files.items()
-    }
-
+    checks = {name: path.exists() for name, path in files.items()}
     return {
-        "status": (
-            "healthy" if all(checks.values()) else "missing_files"
-        ),
-        "checks": checks
+        "status": "healthy" if all(checks.values()) else "missing_files",
+        "checks": checks,
+        "supabase_persistence_enabled": SUPABASE_ENABLED,
     }
 
 
 @app.post("/predict")
 async def predict(
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    profile: dict[str, Any] | None = Depends(get_authenticated_profile),
 ):
-    # Validate uploaded file
     if not file.filename or not file.filename.lower().endswith(".csv"):
-        raise HTTPException(
-            status_code=400,
-            detail="Please upload a CSV file."
-        )
+        raise HTTPException(status_code=400, detail="Please upload a CSV file.")
 
-    if not all([
-        HISTORY_FILE.exists(),
-        MODEL_FILE.exists(),
-        INFERENCE_SCRIPT.exists()
-    ]):
-        raise HTTPException(
-            status_code=500,
-            detail="Required ML files are missing."
-        )
+    if not all([HISTORY_FILE.exists(), MODEL_FILE.exists(), INFERENCE_SCRIPT.exists()]):
+        raise HTTPException(status_code=500, detail="Required ML files are missing.")
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded CSV is empty.")
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="CSV file exceeds the 10 MB upload limit.")
 
     try:
-        content = await file.read()
-
-        if not content:
-            raise HTTPException(
-                status_code=400,
-                detail="Uploaded CSV is empty."
-            )
+        frame = pd.read_csv(io.BytesIO(content))
+        week_start, input_rows = validate_weekly_csv(frame)
 
         with tempfile.TemporaryDirectory() as temp_dir:
-
             temp_path = Path(temp_dir)
-
             input_file = temp_path / "new_observations.csv"
             output_dir = temp_path / "outputs"
-
             input_file.write_bytes(content)
-
             output_dir.mkdir()
 
-            # Execute the original inference pipeline.
             command = [
                 sys.executable,
                 str(INFERENCE_SCRIPT),
                 "--history", str(HISTORY_FILE),
                 "--new-observations", str(input_file),
                 "--bundle", str(MODEL_FILE),
-                "--output-dir", str(output_dir)
+                "--output-dir", str(output_dir),
             ]
-
             result = subprocess.run(
                 command,
                 capture_output=True,
                 text=True,
-                timeout=300
+                timeout=300,
             )
-
             if result.returncode != 0:
                 raise HTTPException(
                     status_code=422,
                     detail={
-                        "message": "Inference failed. Check the uploaded data.",
-                        "error": result.stderr[-4000:]
-                    }
+                        "message": "Inference failed. Check the uploaded weekly data.",
+                        "error": result.stderr[-4000:],
+                    },
                 )
 
-            # Read generated outputs.
-            predictions = pd.read_csv(
-                output_dir / "predictions.csv"
-            )
-
-            explanations = pd.read_csv(
-                output_dir / "shap_explanations.csv"
-            )
-
-            with open(
-                output_dir / "inference_metadata.json",
-                "r",
-                encoding="utf-8"
-            ) as metadata_file:
+            predictions_frame = pd.read_csv(output_dir / "predictions.csv")
+            explanations_frame = pd.read_csv(output_dir / "shap_explanations.csv")
+            with open(output_dir / "inference_metadata.json", "r", encoding="utf-8") as metadata_file:
                 metadata = json.load(metadata_file)
 
-            # Convert SHAP JSON strings into structured objects.
+            predictions = predictions_frame.to_dict(orient="records")
             explanation_records = []
-
-            for record in explanations.to_dict(orient="records"):
-                factors = json.loads(
-                    record["top_10_shap_factors"]
-                )
-
+            for record in explanations_frame.to_dict(orient="records"):
                 explanation_records.append({
                     "village_id": record["village_id"],
                     "week_start": record["week_start"],
                     "predicted_risk": record["predicted_risk"],
                     "explained_class": record["explained_class"],
-                    "top_factors": factors
+                    "top_factors": json.loads(record["top_10_shap_factors"]),
                 })
 
-            return {
-                "status": "success",
-                "message": "Predictions generated successfully.",
-                "predictions": predictions.to_dict(
-                    orient="records"
-                ),
-                "explanations": explanation_records,
-                "metadata": metadata
+        batch_id = None
+        persistence = {
+            "enabled": SUPABASE_ENABLED,
+            "saved": False,
+            "message": "Local inference only; Supabase persistence is not configured.",
+        }
+        if profile is not None:
+            batch_id = persist_weekly_results(
+                profile,
+                week_start,
+                input_rows,
+                predictions,
+                explanation_records,
+                metadata,
+            )
+            persistence = {
+                "enabled": True,
+                "saved": True,
+                "batch_id": batch_id,
+                "message": "Observations, predictions, SHAP explanations and risk alerts were saved.",
             }
 
-    except subprocess.TimeoutExpired:
-        raise HTTPException(
-            status_code=504,
-            detail="Prediction process timed out."
-        )
+        return {
+            "status": "success",
+            "message": "Predictions generated successfully.",
+            "predictions": predictions,
+            "explanations": explanation_records,
+            "metadata": metadata,
+            "persistence": persistence,
+        }
 
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=504, detail="Prediction process timed out.")
     except HTTPException:
         raise
-
     except Exception as error:
-        raise HTTPException(
-            status_code=500,
-            detail=str(error)
-        )
+        raise HTTPException(status_code=500, detail=str(error))
