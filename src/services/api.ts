@@ -193,7 +193,7 @@ export interface WeeklyPredictionResponse {
   }[];
   metadata: {
     selected_model: string;
-    schema_version: string;
+    schema_version?: string | null;
     history_latest_week: string;
     new_observation_start: string;
     new_observation_end: string;
@@ -203,33 +203,72 @@ export interface WeeklyPredictionResponse {
     raw_feature_count: number;
     transformed_feature_count: number;
     class_names: string[];
-    training_data_note: string;
+    training_data_note?: string | null;
     warning: string;
   };
+}
+
+function formatInferenceErrorDetail(rawError: unknown): string {
+  if (typeof rawError !== 'string') return '';
+  const cleaned = rawError.trim();
+  if (!cleaned) return '';
+
+  const lines = cleaned
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const valueErrorLine = [...lines]
+    .reverse()
+    .find((line) => /^(ValueError|FileNotFoundError|RuntimeError):/.test(line));
+
+  if (valueErrorLine) return valueErrorLine;
+
+  const tail = lines.slice(-3).join(' ');
+  return tail.length > 400 ? `${tail.slice(0, 400)}...` : tail;
 }
 
 export async function predictWeeklyCsv(
   file: File
 ): Promise<WeeklyPredictionResponse> {
+  const baseUrl = API_CONFIG.baseUrl.replace(/\/$/, '');
+  const endpoint = `${baseUrl}/predict`;
   const formData = new FormData();
   formData.append('file', file);
 
-  const response = await fetch(
-    `${API_CONFIG.baseUrl}/predict`,
-    {
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
       method: 'POST',
       body: formData,
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
+    });
+  } catch {
     throw new Error(
-      error?.detail?.message ||
-      error?.detail ||
-      'Weekly prediction request failed.'
+      `Unable to reach the prediction API at ${endpoint}. Make sure the FastAPI server is running and allows requests from this origin.`
     );
   }
 
-  return response.json();
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    const detail = error?.detail;
+
+    if (typeof detail === 'string' && detail.trim()) {
+      throw new Error(detail);
+    }
+
+    if (detail && typeof detail === 'object') {
+      const message =
+        typeof detail.message === 'string' && detail.message.trim()
+          ? detail.message.trim()
+          : 'Weekly prediction request failed.';
+      const diagnostic = formatInferenceErrorDetail(detail.error);
+      throw new Error(diagnostic ? `${message} ${diagnostic}` : message);
+    }
+
+    throw new Error(
+      `Weekly prediction request failed (HTTP ${response.status}).`
+    );
+  }
+
+  return response.json() as Promise<WeeklyPredictionResponse>;
 }

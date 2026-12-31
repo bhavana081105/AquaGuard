@@ -44,8 +44,8 @@ export function DataSubmissionPage() {
             Data Submission &amp; Risk Prediction
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Enter a single monthly village observation or upload a batch CSV containing historical
-            and current-month synthetic records.
+            Enter a single observation in mock monthly mode or upload a weekly CSV file to run
+            village-level risk predictions via the FastAPI ML service.
           </p>
         </div>
 
