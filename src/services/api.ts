@@ -169,6 +169,87 @@ export const authServiceConfig = {
 };
 
 export const apiService = API_CONFIG.useMockApi ? mockApiService : fastApiService;
+
+export interface WeeklyVillage {
+  id: string;
+  village_id: string;
+  village_name: string;
+  district: string;
+  latitude: number;
+  longitude: number;
+  population: number;
+  water_source_type: string;
+  water_source_id: string;
+  is_synthetic: boolean;
+  data_scope: string;
+}
+
+export interface WeeklyBatchProgress {
+  batch: { id: string; week_start: string; status: string } | null;
+  completed_villages: number;
+  expected_villages: number;
+  missing_village_ids: string[];
+  ready_for_prediction: boolean;
+}
+
+export interface WeeklyManualEntryPayload {
+  week_start: string;
+  village_id: string;
+  rainfall_mm: number | null;
+  temperature_c: number | null;
+  humidity_percent: number | null;
+  flood_flag: number;
+  sanitation_coverage_percent: number | null;
+  water_supply_interruption_days: number | null;
+  stagnant_water_sites: number | null;
+  turbidity_ntu: number | null;
+  e_coli_cfu_100ml: number | null;
+  residual_chlorine_mg_l: number | null;
+  ph: number | null;
+  tds_mg_l: number | null;
+  diarrhoea_cases_reported: number | null;
+  fever_cases_reported: number | null;
+}
+
+async function weeklyAuthenticatedRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Sign in with a connected Supabase account to use weekly manual entry.');
+  }
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) {
+    throw new Error('Your Supabase session has expired. Please sign in again.');
+  }
+  const response = await fetch(`${API_CONFIG.baseUrl.replace(/\\/$/, '')}${path}`, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${data.session.access_token}`,
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers ?? {}),
+    },
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    const detail = payload?.detail;
+    throw new Error(typeof detail === 'string' ? detail : detail?.message ?? `Weekly request failed (HTTP ${response.status}).`);
+  }
+  return response.json() as Promise<T>;
+}
+
+export const weeklyManualService = {
+  getVillages(): Promise<{ villages: WeeklyVillage[]; total_supported: number }> {
+    return weeklyAuthenticatedRequest('/weekly/villages');
+  },
+  getProgress(weekStart: string): Promise<WeeklyBatchProgress> {
+    return weeklyAuthenticatedRequest(`/weekly/batches/${encodeURIComponent(weekStart)}`);
+  },
+  saveEntry(payload: WeeklyManualEntryPayload): Promise<WeeklyBatchProgress & { message: string; batch_id: string }> {
+    return weeklyAuthenticatedRequest('/weekly/manual-entry', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+};
+
 export interface WeeklyPredictionResponse {
   status: string;
   message: string;
