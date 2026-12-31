@@ -490,9 +490,9 @@ using (
     and public.current_user_is_active()
     and weekly_batches.data_scope = 'Synthetic sandbox'
     and exists (
-      select 1 from public.weekly_observations o
-      where o.batch_id = weekly_batches.id
-        and public.current_user_has_district(o.district)
+      select 1 from public.villages v
+      where v.data_scope = 'Synthetic sandbox'
+        and public.current_user_has_district(v.district)
     )
   )
 );
