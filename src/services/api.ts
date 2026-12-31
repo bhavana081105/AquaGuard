@@ -17,6 +17,7 @@ import type {
 } from '../types';
 import { API_CONFIG } from './config';
 import { mockApiService } from './mockApi';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 /**
  * Future FastAPI backend HTTP client.
@@ -191,6 +192,12 @@ export interface WeeklyPredictionResponse {
       direction: string;
     }[];
   }[];
+  persistence?: {
+    enabled: boolean;
+    saved: boolean;
+    batch_id?: string;
+    message: string;
+  };
   metadata: {
     selected_model: string;
     schema_version?: string | null;
@@ -236,10 +243,20 @@ export async function predictWeeklyCsv(
   const formData = new FormData();
   formData.append('file', file);
 
+  let accessToken: string | null = null;
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.access_token) {
+      throw new Error('Your Supabase session has expired. Please sign in again before submitting weekly data.');
+    }
+    accessToken = data.session.access_token;
+  }
+
   let response: Response;
   try {
     response = await fetch(endpoint, {
       method: 'POST',
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
       body: formData,
     });
   } catch {
